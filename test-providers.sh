@@ -27,11 +27,12 @@ done
 say "health: $BASE"
 
 MODELS="openai/gpt-4o-mini anthropic/claude-sonnet-4-5 openrouter/openai/gpt-4o-mini deepseek/deepseek-chat groq/llama-3.3-70b-versatile qwen/qwen3.8-flash"
-MODELS_JSON="$(printf '%s' "$MODELS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
+# gpt-4o is only used for the failover check, not for the happy-path loop.
+ALLOWED_JSON="$(printf '%s openai/gpt-4o' "$MODELS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
 
 KEY="$(curl -sS -X POST "$BASE/key/generate" \
   -H "Authorization: Bearer $MASTER_KEY" -H 'Content-Type: application/json' \
-  -d "{\"models\":$MODELS_JSON,\"max_budget\":5,\"budget_duration\":\"30d\",\"key_alias\":\"providers-test\"}" \
+  -d "{\"models\":$ALLOWED_JSON,\"max_budget\":5,\"budget_duration\":\"30d\",\"key_alias\":\"providers-test\"}" \
   | json 'd["key"]')"
 case "$KEY" in sk-*) ;; *) fail "key generation returned '$KEY'" ;; esac
 say "keys: virtual key covering $(echo "$MODELS" | wc -w | tr -d ' ') models"
@@ -46,14 +47,15 @@ for model in $MODELS; do
 done
 
 if [ "$STUB" = "1" ]; then
-  # The stub fails openai/gpt-4o-mini, config.providers.yaml falls back to MaaS.
+  # The stub fails gpt-4o (the upstream name: LiteLLM strips the openai/ prefix);
+  # config.providers.yaml falls back to GreenNode MaaS.
   FALLBACK="$(curl -sS -X POST "$BASE/v1/chat/completions" \
     -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
-    -d '{"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"ping"}]}')"
+    -d '{"model":"openai/gpt-4o","messages":[{"role":"user","content":"ping"}]}')"
   USED="$(printf '%s' "$FALLBACK" | json 'd["model"]')"
-  [ "$USED" = "qwen/qwen3.8-flash" ] \
+  [ "$USED" = "qwen/qwen3.8-max" ] \
     || fail "cross-provider fallback did not engage (served by: $USED)"
-  say "routing: openai/gpt-4o-mini down -> $USED"
+  say "routing: openai/gpt-4o down -> $USED"
 fi
 
 curl -sS -X POST "$BASE/key/delete" -H "Authorization: Bearer $MASTER_KEY" \

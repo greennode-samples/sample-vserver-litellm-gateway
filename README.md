@@ -295,7 +295,7 @@ run the same compose file on a second vServer behind a GreenNode load balancer a
 
 `test.sh` exercises the running stack: health, unauthenticated rejection (401), virtual key creation with a budget,
 a chat completion, the fallback route, embeddings, the model catalog and `/key/info`. `test-providers.sh` does the
-same for every provider in `config.providers.yaml` and checks that a failed OpenAI call is served by MaaS.
+same for every provider in `config.providers.yaml` and checks that a failed OpenAI call (`gpt-4o`) is served by MaaS.
 
 CI runs both against `tests/upstream_stub.py`, a tiny OpenAI/Anthropic-compatible server that fails one model on
 purpose so the fallback is covered without credentials or spend.

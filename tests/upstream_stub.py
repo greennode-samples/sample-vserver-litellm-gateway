@@ -14,7 +14,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8080
 # Comma-separated model names that answer 503, so the gateway's fallback route
-# is exercised. CI switches this per job (MaaS fallback vs cross-provider).
+# is exercised. Use the name the upstream receives: LiteLLM strips the provider
+# prefix ("openai/gpt-4o" arrives here as "gpt-4o", "openai/qwen/..." as
+# "qwen/..."). CI switches this per job (MaaS fallback vs cross-provider).
 FAILING_MODELS = {
     m.strip()
     for m in os.environ.get("STUB_FAIL_MODELS", "qwen/qwen3.8-flash").split(",")

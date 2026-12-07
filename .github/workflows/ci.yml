@@ -53,8 +53,8 @@ jobs:
           sed -i "s|^LITELLM_SALT_KEY=.*|LITELLM_SALT_KEY=sk-$(openssl rand -hex 32)|" .env
           sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=ci$(openssl rand -hex 8)|" .env
           sed -i "s|^LITELLM_CONFIG=.*|LITELLM_CONFIG=config.providers.yaml|" .env
-          sed -i "s|^STUB_FAIL_MODELS=.*|STUB_FAIL_MODELS=openai/gpt-4o-mini|" .env
-          echo "STUB_FAIL_MODELS=openai/gpt-4o-mini" >> .env
+          sed -i "s|^STUB_FAIL_MODELS=.*|STUB_FAIL_MODELS=gpt-4o|" .env
+          echo "STUB_FAIL_MODELS=gpt-4o" >> .env
           docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
           sh -n test-providers.sh
 
