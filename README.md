@@ -10,6 +10,11 @@ GreenNode API key stays on the server.
 
 One vServer, two containers (plus Postgres and an optional TLS proxy). No Kubernetes required.
 
+> This is the same **self-service gateway** pattern as AWS's
+> [Building a self-service LLM gateway with Amazon Bedrock and LiteLLM](https://aws.amazon.com/blogs/machine-learning/building-a-self-service-llm-gateway-with-amazon-bedrock-and-litellm/):
+> each team gets a key, a budget and a model catalog, and never sees the provider credential. Here the provider is
+> **GreenNode MaaS** and the host is a **GreenNode vServer**.
+
 ## What you get
 
 - **One endpoint** for every model: `https://llm.example.com/v1` speaks OpenAI Chat Completions and Embeddings.
