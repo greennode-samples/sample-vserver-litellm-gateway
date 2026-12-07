@@ -488,7 +488,8 @@ GPU node (the route was exercised through the stub). Bring your own keys to repe
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --wait
 TEST_STUB=1 ./test.sh            # default config: 9 checks
-LITELLM_CONFIG=config.providers.yaml docker compose ... up -d --wait
+docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
+LITELLM_CONFIG=config.providers.yaml docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --wait
 TEST_STUB=1 ./test-providers.sh   # 10 models + 2 failover checks
 ```
 
