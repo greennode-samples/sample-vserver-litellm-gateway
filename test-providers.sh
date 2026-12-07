@@ -1,0 +1,62 @@
+#!/usr/bin/env sh
+# Verify the multi-provider config (config.providers.yaml): every configured
+# provider is reachable through the gateway, and the cross-provider fallback
+# works.
+#
+#   LITELLM_CONFIG=config.providers.yaml docker compose up -d --wait
+#   TEST_STUB=1 ./test-providers.sh     # against tests/upstream_stub.py
+#   ./test-providers.sh                  # against the real providers
+set -eu
+
+BASE="${LITELLM_BASE_URL:-http://127.0.0.1:4000}"
+ENV_FILE="${ENV_FILE:-.env}"
+STUB="${TEST_STUB:-0}"
+
+say() { printf 'ok   %s\n' "$1"; }
+fail() { printf 'FAIL %s\n' "$1" >&2; exit 1; }
+json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
+
+[ -f "$ENV_FILE" ] || fail "missing $ENV_FILE"
+MASTER_KEY="$(sed -n 's/^LITELLM_MASTER_KEY=//p' "$ENV_FILE" | tail -1)"
+[ -n "$MASTER_KEY" ] || fail "LITELLM_MASTER_KEY is empty"
+
+i=0
+until [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/health/liveliness" || true)" = "200" ]; do
+  i=$((i + 1)); [ "$i" -lt 60 ] || fail "gateway not healthy at $BASE"; sleep 2
+done
+say "health: $BASE"
+
+MODELS="openai/gpt-4o-mini anthropic/claude-sonnet-4-5 openrouter/openai/gpt-4o-mini deepseek/deepseek-chat groq/llama-3.3-70b-versatile qwen/qwen3.8-flash"
+
+KEY="$(curl -sS -X POST "$BASE/key/generate" \
+  -H "Authorization: Bearer $MASTER_KEY" -H 'Content-Type: application/json' \
+  -d "{\"models\":[\"$MODELS\"],\"max_budget\":5,\"budget_duration\":\"30d\",\"key_alias\":\"providers-test\"}" \
+  | json 'd["key"]')"
+case "$KEY" in sk-*) ;; *) fail "key generation returned '$KEY'" ;; esac
+say "keys: virtual key covering $(echo "$MODELS" | wc -w | tr -d ' ') models"
+
+for model in $MODELS; do
+  CHAT="$(curl -sS -X POST "$BASE/v1/chat/completions" \
+    -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+    -d "{\"model\":\"$model\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with the single word: pong\"}]}")"
+  CONTENT="$(printf '%s' "$CHAT" | json 'd["choices"][0]["message"]["content"]' 2>/dev/null || true)"
+  [ -n "$CONTENT" ] || fail "$model failed: $CHAT"
+  say "provider: $model -> $CONTENT"
+done
+
+if [ "$STUB" = "1" ]; then
+  # The stub fails openai/gpt-4o-mini, config.providers.yaml falls back to MaaS.
+  FALLBACK="$(curl -sS -X POST "$BASE/v1/chat/completions" \
+    -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+    -d '{"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"ping"}]}')"
+  USED="$(printf '%s' "$FALLBACK" | json 'd["model"]')"
+  [ "$USED" = "qwen/qwen3.8-flash" ] \
+    || fail "cross-provider fallback did not engage (served by: $USED)"
+  say "routing: openai/gpt-4o-mini down -> $USED"
+fi
+
+curl -sS -X POST "$BASE/key/delete" -H "Authorization: Bearer $MASTER_KEY" \
+  -H 'Content-Type: application/json' -d "{\"keys\":[\"$KEY\"]}" >/dev/null
+say "cleanup: virtual key deleted"
+
+printf '\nall providers passed\n'

@@ -7,6 +7,9 @@ services:
   stub:
     image: python:3.12-alpine
     command: ["python", "/stub/upstream_stub.py"]
+    environment:
+      # the gateway's fallback test needs a failing model; switch it per job
+      STUB_FAIL_MODELS: ${STUB_FAIL_MODELS:-qwen/qwen3.8-flash}
     volumes:
       - ./tests/upstream_stub.py:/stub/upstream_stub.py:ro
     healthcheck:
@@ -26,3 +29,14 @@ services:
     environment:
       GREENNODE_MAAS_BASE_URL: http://stub:8080/v1
       GREENNODE_API_KEY: sk-stub
+      # Every provider points at the same stub: no vendor credentials in CI.
+      OPENAI_API_KEY: sk-stub
+      OPENAI_API_BASE: http://stub:8080/v1
+      ANTHROPIC_API_KEY: sk-stub
+      ANTHROPIC_API_BASE: http://stub:8080
+      OPENROUTER_API_KEY: sk-stub
+      OPENROUTER_API_BASE: http://stub:8080/v1
+      DEEPSEEK_API_KEY: sk-stub
+      DEEPSEEK_API_BASE: http://stub:8080/v1
+      GROQ_API_KEY: sk-stub
+      GROQ_API_BASE: http://stub:8080/openai/v1

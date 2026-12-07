@@ -38,3 +38,36 @@ jobs:
       - name: Stop
         if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
+
+  providers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare .env (multi-provider config, all providers on the stub)
+        run: |
+          cp example.env .env
+          sed -i "s|^GREENNODE_API_KEY=.*|GREENNODE_API_KEY=sk-stub|" .env
+          sed -i "s|^LITELLM_MASTER_KEY=.*|LITELLM_MASTER_KEY=sk-$(openssl rand -hex 32)|" .env
+          sed -i "s|^LITELLM_SALT_KEY=.*|LITELLM_SALT_KEY=sk-$(openssl rand -hex 32)|" .env
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=ci$(openssl rand -hex 8)|" .env
+          sed -i "s|^LITELLM_CONFIG=.*|LITELLM_CONFIG=config.providers.yaml|" .env
+          sed -i "s|^STUB_FAIL_MODELS=.*|STUB_FAIL_MODELS=openai/gpt-4o-mini|" .env
+          echo "STUB_FAIL_MODELS=openai/gpt-4o-mini" >> .env
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
+          sh -n test-providers.sh
+
+      - name: Start the gateway with config.providers.yaml
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --wait
+
+      - name: Every provider + cross-provider fallback
+        run: TEST_STUB=1 ./test-providers.sh
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml logs --tail 120
+
+      - name: Stop
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v

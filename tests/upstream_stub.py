@@ -8,11 +8,18 @@ Run: python upstream_stub.py   (listens on :8080)
 """
 
 import json
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8080
-FAILING_MODEL = "qwen/qwen3.8-flash"  # config.yaml falls back to deepseek
+# Comma-separated model names that answer 503, so the gateway's fallback route
+# is exercised. CI switches this per job (MaaS fallback vs cross-provider).
+FAILING_MODELS = {
+    m.strip()
+    for m in os.environ.get("STUB_FAIL_MODELS", "qwen/qwen3.8-flash").split(",")
+    if m.strip()
+}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -47,10 +54,26 @@ class Handler(BaseHTTPRequestHandler):
 
         model = req.get("model", "")
 
-        if model == FAILING_MODEL:
+        if model in FAILING_MODELS:
             return self._send(
                 503,
                 {"error": {"message": "upstream unavailable (stub)", "type": "server_error"}},
+            )
+
+        # Anthropic Messages API shape, used by the anthropic/ provider.
+        if self.path.endswith("/messages"):
+            return self._send(
+                200,
+                {
+                    "id": "msg_stub",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": model,
+                    "content": [{"type": "text", "text": "pong"}],
+                    "stop_reason": "end_turn",
+                    "stop_sequence": None,
+                    "usage": {"input_tokens": 7, "output_tokens": 1},
+                },
             )
 
         if self.path.endswith("/chat/completions"):
@@ -102,5 +125,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"stub: listening on :{PORT} (failing model: {FAILING_MODEL})", flush=True)
+    print(f"stub: listening on :{PORT} (failing models: {sorted(FAILING_MODELS)})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

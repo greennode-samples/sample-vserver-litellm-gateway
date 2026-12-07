@@ -1,0 +1,134 @@
+# Multi-provider gateway: GreenNode MaaS + other LLM providers.
+#
+# Use it instead of config.yaml:
+#   LITELLM_CONFIG=config.providers.yaml   (in .env)
+#   docker compose up -d --wait
+#
+# Every provider is optional. Fill only the keys you have in .env; a model whose
+# provider key is empty simply fails when called, it does not stop the gateway.
+# Model names drift: replace them with the ones your account exposes.
+#
+# The same client code works for all of them — clients ask for the model name
+# below and keep using the gateway's /v1 endpoint.
+
+model_list:
+  # ── GreenNode MaaS (the sovereign option) ─────────────────────────────────
+  - model_name: qwen/qwen3.8-flash
+    litellm_params:
+      model: openai/qwen/qwen3.8-flash
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 600
+    model_info:
+      mode: chat
+      max_input_tokens: 1000000
+      max_output_tokens: 131072
+
+  - model_name: qwen/qwen3.8-max
+    litellm_params:
+      model: openai/qwen/qwen3.8-max
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 600
+    model_info:
+      mode: chat
+      max_input_tokens: 1000000
+      max_output_tokens: 131072
+
+  - model_name: deepseek/deepseek-v4.1-flash
+    litellm_params:
+      model: openai/deepseek/deepseek-v4.1-flash
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 600
+    model_info:
+      mode: chat
+      max_input_tokens: 1000000
+      max_output_tokens: 393216
+
+  - model_name: baai/bge-m3
+    litellm_params:
+      model: openai/baai/bge-m3
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 120
+    model_info:
+      mode: embedding
+      max_input_tokens: 8192
+
+  # ── OpenAI ───────────────────────────────────────────────────────────────
+  - model_name: openai/gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_base: os.environ/OPENAI_API_BASE
+      api_key: os.environ/OPENAI_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+
+  - model_name: openai/gpt-4o
+    litellm_params:
+      model: openai/gpt-4o
+      api_base: os.environ/OPENAI_API_BASE
+      api_key: os.environ/OPENAI_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+
+  # ── Anthropic ────────────────────────────────────────────────────────────
+  - model_name: anthropic/claude-sonnet-4-5
+    litellm_params:
+      model: anthropic/claude-sonnet-4-5
+      api_base: os.environ/ANTHROPIC_API_BASE
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+
+  # ── OpenRouter (one key, many vendors) ───────────────────────────────────
+  - model_name: openrouter/openai/gpt-4o-mini
+    litellm_params:
+      model: openrouter/openai/gpt-4o-mini
+      api_base: os.environ/OPENROUTER_API_BASE
+      api_key: os.environ/OPENROUTER_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+
+  # ── DeepSeek (direct) ────────────────────────────────────────────────────
+  - model_name: deepseek/deepseek-chat
+    litellm_params:
+      model: deepseek/deepseek-chat
+      api_base: os.environ/DEEPSEEK_API_BASE
+      api_key: os.environ/DEEPSEEK_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+
+  # ── Groq ─────────────────────────────────────────────────────────────────
+  - model_name: groq/llama-3.3-70b-versatile
+    litellm_params:
+      model: groq/llama-3.3-70b-versatile
+      api_base: os.environ/GROQ_API_BASE
+      api_key: os.environ/GROQ_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+
+litellm_settings:
+  drop_params: true
+
+router_settings:
+  num_retries: 2
+  # Cross-provider failover: if OpenAI or Anthropic is down, the same request is
+  # served by GreenNode MaaS. Clients keep asking for the same model name.
+  fallbacks:
+    - openai/gpt-4o-mini: ["qwen/qwen3.8-flash"]
+    - openai/gpt-4o: ["qwen/qwen3.8-max"]
+    - anthropic/claude-sonnet-4-5: ["qwen/qwen3.8-max"]
+    - qwen/qwen3.8-flash: ["deepseek/deepseek-v4.1-flash"]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+  store_model_in_db: false

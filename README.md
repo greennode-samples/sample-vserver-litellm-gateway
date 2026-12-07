@@ -6,7 +6,8 @@
 [LiteLLM](https://github.com/BerriAI/litellm) is an OpenAI-compatible gateway. This sample runs it on **one
 GreenNode vServer**, in front of **GreenNode MaaS**, so every application, agent, CLI or IDE plugin in your team
 talks to a single endpoint — with **virtual keys**, **per-key budgets**, **routing and fallbacks** — while the real
-GreenNode API key stays on the server.
+GreenNode API key stays on the server. Optionally, the same gateway also fronts **OpenAI, Anthropic, OpenRouter,
+DeepSeek and Groq**, so one key system and one spend ledger cover every model your team uses.
 
 One vServer, two containers (plus Postgres and an optional TLS proxy). No Kubernetes required.
 
@@ -19,6 +20,8 @@ One vServer, two containers (plus Postgres and an optional TLS proxy). No Kubern
 
 - **One endpoint** for every model: `https://llm.example.com/v1` speaks OpenAI Chat Completions and Embeddings.
   Point the OpenAI SDK, LangChain, an agent or a coding CLI at it and change nothing else.
+- **MaaS first, other providers optional**: `config.yaml` is GreenNode-only; `config.providers.yaml` adds OpenAI,
+  Anthropic, OpenRouter, DeepSeek and Groq next to it, with MaaS as the cross-provider fallback.
 - **Virtual keys** per application or team, each with its own model allow-list, `max_budget`, `budget_duration`,
   `rpm_limit` / `tpm_limit`. Revoke one without touching the others.
 - **Model routing**: clients ask for a GreenNode model ID (`qwen/qwen3.8-flash`, `deepseek/deepseek-v4.1-flash`,
@@ -206,6 +209,51 @@ pairs (`kimi/kimi-k2.7-code` for code, embeddings cannot fall back to a chat mod
 Add a model by copying a block in `model_list`; the model must also be **enabled for your GreenNode key** in the AI
 Platform console, otherwise MaaS answers 403.
 
+## Route to other LLM providers
+
+`config.yaml` (the default) only contains GreenNode MaaS models. `config.providers.yaml` adds the other providers
+next to it. Clients still use one endpoint and one key; only the model name says where the request goes.
+
+| Provider | Model names in the gateway | Key in `.env` |
+|---|---|---|
+| **GreenNode MaaS** | `qwen/qwen3.8-flash`, `qwen/qwen3.8-max`, `deepseek/deepseek-v4.1-flash`, `baai/bge-m3` | `GREENNODE_API_KEY` |
+| OpenAI | `openai/gpt-4o-mini`, `openai/gpt-4o` | `OPENAI_API_KEY` |
+| Anthropic | `anthropic/claude-sonnet-4-5` | `ANTHROPIC_API_KEY` |
+| OpenRouter | `openrouter/openai/gpt-4o-mini` | `OPENROUTER_API_KEY` |
+| DeepSeek (direct) | `deepseek/deepseek-chat` | `DEEPSEEK_API_KEY` |
+| Groq | `groq/llama-3.3-70b-versatile` | `GROQ_API_KEY` |
+
+Enable it:
+
+```bash
+# .env
+LITELLM_CONFIG=config.providers.yaml
+OPENAI_API_KEY=sk-...
+# ... only the keys you actually have
+docker compose up -d --wait
+```
+
+A provider with an empty key does not break the gateway — only calls to its models fail. Every provider can be
+pointed at a proxy or an Azure/Gateway URL through its `*_API_BASE` variable.
+
+The interesting part is **cross-provider failover**: MaaS is the safety net for the commercial providers, and
+MaaS itself falls back to another MaaS model.
+
+```yaml
+router_settings:
+  fallbacks:
+    - openai/gpt-4o-mini: ["qwen/qwen3.8-flash"]
+    - anthropic/claude-sonnet-4-5: ["qwen/qwen3.8-max"]
+    - qwen/qwen3.8-flash: ["deepseek/deepseek-v4.1-flash"]
+```
+
+So a request for `openai/gpt-4o-mini` keeps working (served by GreenNode) when OpenAI is rate-limited or down, and
+the client only sees a normal completion.
+
+**Model names drift.** Replace them with the ones your account exposes. To add another provider, copy a block and
+use LiteLLM's provider prefix ([supported providers](https://docs.litellm.ai/docs/providers)) — `azure/...`,
+`bedrock/...`, `vertex_ai/...` work the same way, with their own environment variables.
+
 ## Operations
 
 | Task | Command |
@@ -246,9 +294,11 @@ run the same compose file on a second vServer behind a GreenNode load balancer a
 ## Tests
 
 `test.sh` exercises the running stack: health, unauthenticated rejection (401), virtual key creation with a budget,
-a chat completion, the fallback route, embeddings, the model catalog and `/key/info`. CI runs it against
-`tests/upstream_stub.py`, a tiny OpenAI-compatible server that fails `qwen/qwen3.8-flash` on purpose so the fallback
-is covered without credentials or spend.
+a chat completion, the fallback route, embeddings, the model catalog and `/key/info`. `test-providers.sh` does the
+same for every provider in `config.providers.yaml` and checks that a failed OpenAI call is served by MaaS.
+
+CI runs both against `tests/upstream_stub.py`, a tiny OpenAI/Anthropic-compatible server that fails one model on
+purpose so the fallback is covered without credentials or spend.
 
 ```bash
 cp example.env .env
@@ -264,10 +314,12 @@ docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
 | File | Purpose |
 |---|---|
 | `docker-compose.yml` | Postgres, LiteLLM (127.0.0.1:4000), Caddy under the `tls` profile |
-| `config.yaml` | GreenNode model list, fallbacks, database and master key wiring |
+| `config.yaml` | GreenNode-only model list, fallbacks, database and master key wiring |
+| `config.providers.yaml` | MaaS + OpenAI, Anthropic, OpenRouter, DeepSeek, Groq, with cross-provider fallbacks |
 | `Caddyfile` | TLS termination and reverse proxy |
 | `example.env` | every variable, with how to generate the secrets |
 | `test.sh` | end-to-end smoke test of the running gateway |
+| `test-providers.sh` | every provider in `config.providers.yaml` + cross-provider fallback |
 | `tests/upstream_stub.py` | credential-free upstream used by CI |
 | `examples/` | OpenAI SDK and curl clients |
 

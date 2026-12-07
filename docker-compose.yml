@@ -42,9 +42,21 @@ services:
       LITELLM_MIGRATION_DIR: /tmp/litellm-migrations
       GREENNODE_MAAS_BASE_URL: ${GREENNODE_MAAS_BASE_URL:-https://maas-llm-aiplatform-hcm.api.vngcloud.vn/v1}
       GREENNODE_API_KEY: ${GREENNODE_API_KEY:?set GREENNODE_API_KEY in .env}
+      # Optional: only needed when LITELLM_CONFIG=config.providers.yaml
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_API_BASE: ${OPENAI_API_BASE:-https://api.openai.com/v1}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_API_BASE: ${ANTHROPIC_API_BASE:-https://api.anthropic.com}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_API_BASE: ${OPENROUTER_API_BASE:-https://openrouter.ai/api/v1}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_API_BASE: ${DEEPSEEK_API_BASE:-https://api.deepseek.com/v1}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_API_BASE: ${GROQ_API_BASE:-https://api.groq.com/openai/v1}
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
-      - ./config.yaml:/app/config.yaml:ro
+      # config.yaml (MaaS only) or config.providers.yaml (MaaS + other providers)
+      - ${LITELLM_CONFIG:-./config.yaml}:/app/config.yaml:ro
     ports:
       - "127.0.0.1:4000:4000"
     # The official LiteLLM image runs fine read-only; keep it that way.
