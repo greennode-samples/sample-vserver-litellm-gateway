@@ -55,8 +55,12 @@ services:
       GROQ_API_BASE: ${GROQ_API_BASE:-https://api.groq.com/openai/v1}
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
-      # config.yaml (MaaS only) or config.providers.yaml (MaaS + other providers)
-      - ${LITELLM_CONFIG:-./config.yaml}:/app/config.yaml:ro
+      # config.yaml (MaaS only) or config.providers.yaml (MaaS + other providers).
+      # Long syntax so a value without "./" is still a bind mount, not a volume.
+      - type: bind
+        source: ${LITELLM_CONFIG:-./config.yaml}
+        target: /app/config.yaml
+        read_only: true
     ports:
       - "127.0.0.1:4000:4000"
     # The official LiteLLM image runs fine read-only; keep it that way.
