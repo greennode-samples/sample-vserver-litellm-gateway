@@ -6,8 +6,9 @@
 [LiteLLM](https://github.com/BerriAI/litellm) is an OpenAI-compatible gateway. This sample runs it on **one
 GreenNode vServer**, in front of **GreenNode MaaS**, so every application, agent, CLI or IDE plugin in your team
 talks to a single endpoint — with **virtual keys**, **per-key budgets**, **routing and fallbacks** — while the real
-GreenNode API key stays on the server. Optionally, the same gateway also fronts **OpenAI, Anthropic, Google Gemini,
-OpenRouter, DeepSeek and Groq**, so one key system and one spend ledger cover every model your team uses.
+GreenNode API key stays on the server. The same gateway can also front **OpenAI, Anthropic, Google Gemini,
+OpenRouter, DeepSeek and Groq**, or models **you host on a GPU cluster** (vLLM, TGI, Ollama) — one key system and
+one spend ledger for every model your team uses.
 
 One vServer, two containers (plus Postgres and an optional TLS proxy). No Kubernetes required.
 
@@ -21,7 +22,8 @@ One vServer, two containers (plus Postgres and an optional TLS proxy). No Kubern
 - **One endpoint** for every model: `https://llm.example.com/v1` speaks OpenAI Chat Completions and Embeddings.
   Point the OpenAI SDK, LangChain, an agent or a coding CLI at it and change nothing else.
 - **MaaS first, other providers optional**: `config.yaml` is GreenNode-only; `config.providers.yaml` adds OpenAI,
-  Anthropic, Google Gemini, OpenRouter, DeepSeek and Groq next to it, with MaaS as the cross-provider fallback.
+  Anthropic, Google Gemini, OpenRouter, DeepSeek and Groq, plus a **self-hosted GPU model** next to it, with MaaS
+  as the cross-provider fallback and the self-hosted model as the last line of defence.
 - **Virtual keys** per application or team, each with its own model allow-list, `max_budget`, `budget_duration`,
   `rpm_limit` / `tpm_limit`. Revoke one without touching the others.
 - **Model routing**: clients ask for a GreenNode model ID (`qwen/qwen3.8-flash`, `deepseek/deepseek-v4.1-flash`,
@@ -32,7 +34,7 @@ One vServer, two containers (plus Postgres and an optional TLS proxy). No Kubern
 
 ## Architecture
 
-![Architecture: clients call Caddy over HTTPS, Caddy proxies to the LiteLLM gateway on 127.0.0.1:4000, the gateway stores keys and spend in Postgres and routes to GreenNode MaaS or the optional commercial providers](docs/architecture.svg)
+![Architecture: clients call Caddy over HTTPS, Caddy proxies to the LiteLLM gateway on 127.0.0.1:4000, the gateway stores keys and spend in Postgres and routes to GreenNode MaaS, a self-hosted vLLM on a GPU cluster, or the optional commercial providers](docs/architecture.svg)
 
 LiteLLM listens on `127.0.0.1:4000` on the host. Only Caddy is published (80/443), so the gateway is never
 reachable directly from the Internet. The diagram follows the reader's `prefers-color-scheme` (light and dark).
@@ -203,6 +205,7 @@ next to it. Clients still use one endpoint and one key; only the model name says
 | Provider | Model names in the gateway | Key in `.env` |
 |---|---|---|
 | **GreenNode MaaS** | `qwen/qwen3.8-flash`, `qwen/qwen3.8-max`, `deepseek/deepseek-v4.1-flash`, `baai/bge-m3` | `GREENNODE_API_KEY` |
+| **Self-hosted GPU** | `selfhosted/qwen3.8-27b` (vLLM / TGI / Ollama) | `SELF_HOSTED_BASE_URL` |
 | OpenAI | `openai/gpt-6.2-sol` (default), `openai/gpt-6.2-astra` (premium) | `OPENAI_API_KEY` |
 | Anthropic | `anthropic/claude-sonnet-5-5`, `anthropic/claude-opus-5-5`, `anthropic/claude-haiku-5-5` | `ANTHROPIC_API_KEY` |
 | Google Gemini | `gemini/gemini-4-neon`, `gemini/gemini-4-hydrogen` | `GEMINI_API_KEY` |
@@ -234,6 +237,7 @@ router_settings:
     - anthropic/claude-sonnet-5-5: ["qwen/qwen3.8-max"]
     - gemini/gemini-4-neon: ["qwen/qwen3.8-max"]
     - qwen/qwen3.8-flash: ["deepseek/deepseek-v4.1-flash"]
+    - deepseek/deepseek-v4.1-flash: ["selfhosted/qwen3.8-27b"]
 ```
 
 So a request for `openai/gpt-6.2-sol` keeps working (served by GreenNode) when OpenAI is rate-limited or down, and
@@ -242,6 +246,42 @@ the client only sees a normal completion.
 **Model names drift.** Replace them with the ones your account exposes. To add another provider, copy a block and
 use LiteLLM's provider prefix ([supported providers](https://docs.litellm.ai/docs/providers)) — `azure/...`,
 `bedrock/...`, `vertex_ai/...` work the same way, with their own environment variables.
+
+## Self-hosted models on a GPU cluster
+
+MaaS is managed and multi-vendor. When a model has to stay inside your network — or you already run vLLM on a
+**GPU vServer** or a **VKS GPU node** — point the same gateway at it. Any OpenAI-compatible server works: vLLM,
+Text Generation Inference, Ollama, LM Studio.
+
+```bash
+# on the GPU node
+python -m vllm.entrypoints.openai.api_server \
+  --model Qwen/Qwen3.8-27B --served-model-name qwen3.8-27b --port 8000
+```
+
+```bash
+# .env on the gateway vServer
+SELF_HOSTED_BASE_URL=http://10.1.3.10:8000/v1   # private IP of the GPU node
+SELF_HOSTED_API_KEY=none                        # or the value of vLLM --api-key
+```
+
+`config.providers.yaml` already maps `selfhosted/qwen3.8-27b` to that endpoint. Clients call it exactly like a
+MaaS model, and MaaS itself falls back to it when the managed model is unavailable:
+
+```yaml
+fallbacks:
+  - deepseek/deepseek-v4.1-flash: ["selfhosted/qwen3.8-27b"]
+```
+
+| Situation | `SELF_HOSTED_BASE_URL` |
+|---|---|
+| vLLM on the same vServer as the gateway | `http://host.docker.internal:8000/v1` (compose adds `host-gateway`) |
+| GPU cluster elsewhere in the VPC | `http://<private-ip>:8000/v1` |
+| Different served name | update `model` / `model_name` in the config block |
+
+Traffic stays on the private network: no provider key, no prompt leaving your VPC. Two caveats: LiteLLM has no
+price for a model it does not know, so **money budgets do not account for self-hosted tokens** (use `rpm_limit` /
+`tpm_limit`, or add `input_cost_per_token`); and the GPU node is yours to size — the gateway only proxies.
 
 ## Operations
 

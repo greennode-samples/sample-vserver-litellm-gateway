@@ -42,3 +42,5 @@ services:
       GROQ_API_BASE: http://stub:8080/openai/v1
       GEMINI_API_KEY: sk-stub
       GEMINI_API_BASE: http://stub:8080
+      SELF_HOSTED_BASE_URL: http://stub:8080/v1
+      SELF_HOSTED_API_KEY: sk-stub

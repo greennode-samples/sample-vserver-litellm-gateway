@@ -26,10 +26,10 @@ until [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/health/liveliness" || t
 done
 say "health: $BASE"
 
-MODELS="openai/gpt-6.2-sol anthropic/claude-sonnet-5-5 anthropic/claude-haiku-5-5 gemini/gemini-4-neon gemini/gemini-4-hydrogen openrouter/openai/gpt-6.2-sol deepseek/deepseek-chat groq/openai/gpt-oss-120b qwen/qwen3.8-flash"
+MODELS="openai/gpt-6.2-sol anthropic/claude-sonnet-5-5 anthropic/claude-haiku-5-5 gemini/gemini-4-neon gemini/gemini-4-hydrogen openrouter/openai/gpt-6.2-sol deepseek/deepseek-chat groq/openai/gpt-oss-120b qwen/qwen3.8-flash selfhosted/qwen3.8-27b"
 # gpt-6.2-astra and its MaaS fallback are only used for the failover check,
 # not for the happy-path loop.
-ALLOWED_JSON="$(printf '%s openai/gpt-6.2-astra qwen/qwen3.8-max' "$MODELS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
+ALLOWED_JSON="$(printf '%s openai/gpt-6.2-astra qwen/qwen3.8-max deepseek/deepseek-v4.1-flash' "$MODELS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
 
 KEY="$(curl -sS -X POST "$BASE/key/generate" \
   -H "Authorization: Bearer $MASTER_KEY" -H 'Content-Type: application/json' \
@@ -57,6 +57,17 @@ if [ "$STUB" = "1" ]; then
   [ "$USED" = "qwen/qwen3.8-max" ] \
     || fail "cross-provider fallback did not engage (served by: $USED)"
   say "routing: openai/gpt-6.2-astra down -> $USED"
+
+  # And MaaS itself falls back to the self-hosted GPU model.
+  SELFHOST="$(curl -sS -X POST "$BASE/v1/chat/completions" \
+    -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+    -d '{"model":"deepseek/deepseek-v4.1-flash","messages":[{"role":"user","content":"ping"}]}')"
+  USED="$(printf '%s' "$SELFHOST" | json 'd["model"]')"
+  case "$USED" in
+    *qwen3.8-27b*) ;;
+    *) fail "MaaS -> self-hosted fallback did not engage (served by: $USED)" ;;
+  esac
+  say "routing: MaaS deepseek-v4.1-flash down -> $USED (GPU cluster)"
 fi
 
 curl -sS -X POST "$BASE/key/delete" -H "Authorization: Bearer $MASTER_KEY" \

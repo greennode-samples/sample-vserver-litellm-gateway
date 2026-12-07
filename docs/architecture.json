@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "LiteLLM gateway on a GreenNode vServer",
-    "subtitle": "one OpenAI-compatible endpoint for MaaS and optional commercial providers",
+    "subtitle": "one OpenAI-compatible endpoint for MaaS, self-hosted GPU models and optional providers",
     "output": "architecture.html"
   },
   "components": [
@@ -135,6 +135,21 @@
         210,
         56
       ]
+    },
+    {
+      "id": "gpu",
+      "type": "cloud",
+      "label": "GPU cluster \u00b7 vLLM",
+      "sublabel": "self-hosted \u00b7 your VPC",
+      "pos": [
+        460,
+        130
+      ],
+      "size": [
+        190,
+        64
+      ],
+      "tag": "no egress"
     }
   ],
   "boundaries": [
@@ -156,6 +171,13 @@
         "gemini",
         "others"
       ]
+    },
+    {
+      "kind": "region",
+      "label": "Your VPC \u00b7 GPU cluster (vLLM / TGI)",
+      "wraps": [
+        "gpu"
+      ]
     }
   ],
   "connections": [
@@ -175,6 +197,11 @@
       "to": "maas",
       "label": "MaaS first",
       "variant": "emphasis"
+    },
+    {
+      "from": "litellm",
+      "to": "gpu",
+      "label": "self-hosted"
     },
     {
       "from": "litellm",
@@ -226,9 +253,9 @@
       "dot": "amber",
       "title": "Routing",
       "items": [
-        "MaaS first for sovereign workloads",
-        "cross-provider fallback on 429 / 5xx / timeout",
-        "clients ask for real vendor model IDs"
+        "MaaS (multi-vendor, managed) first for sovereign workloads",
+        "or self-hosted vLLM on a GPU cluster in your VPC",
+        "cross-provider fallback on 429 / 5xx / timeout"
       ]
     },
     {

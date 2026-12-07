@@ -55,6 +55,12 @@ services:
       GROQ_API_BASE: ${GROQ_API_BASE:-https://api.groq.com/openai/v1}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_API_BASE: ${GEMINI_API_BASE:-https://generativelanguage.googleapis.com}
+      # Self-hosted models on a GPU cluster: vLLM / TGI / Ollama, OpenAI-compatible.
+      SELF_HOSTED_BASE_URL: ${SELF_HOSTED_BASE_URL:-http://host.docker.internal:8000/v1}
+      SELF_HOSTED_API_KEY: ${SELF_HOSTED_API_KEY:-none}
+    # Reach a vLLM running on the GPU host itself (Linux: host-gateway).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     volumes:
       # config.yaml (MaaS only) or config.providers.yaml (MaaS + other providers).

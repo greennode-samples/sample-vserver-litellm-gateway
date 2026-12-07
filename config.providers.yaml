@@ -154,6 +154,18 @@ model_list:
     model_info:
       mode: chat
 
+  # ── Self-hosted on a GPU cluster (vLLM / TGI / Ollama) ──────────────────
+  # Any OpenAI-compatible server counts. Point SELF_HOSTED_BASE_URL at the GPU
+  # node (private IP in the VPC) or at the vLLM container next to the gateway.
+  - model_name: selfhosted/qwen3.8-27b
+    litellm_params:
+      model: openai/qwen3.8-27b
+      api_base: os.environ/SELF_HOSTED_BASE_URL
+      api_key: os.environ/SELF_HOSTED_API_KEY
+      timeout: 600
+    model_info:
+      mode: chat
+
   # ── Groq ─────────────────────────────────────────────────────────────────
   - model_name: groq/openai/gpt-oss-120b
     litellm_params:
@@ -180,6 +192,8 @@ router_settings:
     - gemini/gemini-4-neon: ["qwen/qwen3.8-max"]
     - gemini/gemini-4-hydrogen: ["qwen/qwen3.8-flash"]
     - qwen/qwen3.8-flash: ["deepseek/deepseek-v4.1-flash"]
+    # Self-hosted models are the last line of defence for MaaS as well.
+    - deepseek/deepseek-v4.1-flash: ["selfhosted/qwen3.8-27b"]
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
