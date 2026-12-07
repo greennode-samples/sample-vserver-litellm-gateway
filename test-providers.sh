@@ -27,10 +27,11 @@ done
 say "health: $BASE"
 
 MODELS="openai/gpt-4o-mini anthropic/claude-sonnet-4-5 openrouter/openai/gpt-4o-mini deepseek/deepseek-chat groq/llama-3.3-70b-versatile qwen/qwen3.8-flash"
+MODELS_JSON="$(printf '%s' "$MODELS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
 
 KEY="$(curl -sS -X POST "$BASE/key/generate" \
   -H "Authorization: Bearer $MASTER_KEY" -H 'Content-Type: application/json' \
-  -d "{\"models\":[\"$MODELS\"],\"max_budget\":5,\"budget_duration\":\"30d\",\"key_alias\":\"providers-test\"}" \
+  -d "{\"models\":$MODELS_JSON,\"max_budget\":5,\"budget_duration\":\"30d\",\"key_alias\":\"providers-test\"}" \
   | json 'd["key"]')"
 case "$KEY" in sk-*) ;; *) fail "key generation returned '$KEY'" ;; esac
 say "keys: virtual key covering $(echo "$MODELS" | wc -w | tr -d ' ') models"
