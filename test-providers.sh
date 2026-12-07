@@ -26,10 +26,10 @@ until [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/health/liveliness" || t
 done
 say "health: $BASE"
 
-MODELS="openai/gpt-4o-mini anthropic/claude-sonnet-4-5 openrouter/openai/gpt-4o-mini deepseek/deepseek-chat groq/llama-3.3-70b-versatile qwen/qwen3.8-flash"
-# gpt-4o and its MaaS fallback are only used for the failover check, not for
-# the happy-path loop.
-ALLOWED_JSON="$(printf '%s openai/gpt-4o qwen/qwen3.8-max' "$MODELS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
+MODELS="openai/gpt-6.2-sol anthropic/claude-sonnet-5-5 anthropic/claude-haiku-5-5 gemini/gemini-4-neon gemini/gemini-4-hydrogen openrouter/openai/gpt-6.2-sol deepseek/deepseek-chat groq/openai/gpt-oss-120b qwen/qwen3.8-flash"
+# gpt-6.2-astra and its MaaS fallback are only used for the failover check,
+# not for the happy-path loop.
+ALLOWED_JSON="$(printf '%s openai/gpt-6.2-astra qwen/qwen3.8-max' "$MODELS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
 
 KEY="$(curl -sS -X POST "$BASE/key/generate" \
   -H "Authorization: Bearer $MASTER_KEY" -H 'Content-Type: application/json' \
@@ -48,15 +48,15 @@ for model in $MODELS; do
 done
 
 if [ "$STUB" = "1" ]; then
-  # The stub fails gpt-4o (the upstream name: LiteLLM strips the openai/ prefix);
-  # config.providers.yaml falls back to GreenNode MaaS.
+  # The stub fails gpt-6.2-astra (the upstream name: LiteLLM strips the openai/
+  # prefix); config.providers.yaml falls back to GreenNode MaaS.
   FALLBACK="$(curl -sS -X POST "$BASE/v1/chat/completions" \
     -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
-    -d '{"model":"openai/gpt-4o","messages":[{"role":"user","content":"ping"}]}')"
+    -d '{"model":"openai/gpt-6.2-astra","messages":[{"role":"user","content":"ping"}]}')"
   USED="$(printf '%s' "$FALLBACK" | json 'd["model"]')"
   [ "$USED" = "qwen/qwen3.8-max" ] \
     || fail "cross-provider fallback did not engage (served by: $USED)"
-  say "routing: openai/gpt-4o down -> $USED"
+  say "routing: openai/gpt-6.2-astra down -> $USED"
 fi
 
 curl -sS -X POST "$BASE/key/delete" -H "Authorization: Bearer $MASTER_KEY" \

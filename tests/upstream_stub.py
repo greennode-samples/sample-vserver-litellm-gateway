@@ -78,6 +78,26 @@ class Handler(BaseHTTPRequestHandler):
                 },
             )
 
+        # Google Gemini shape, used by the gemini/ provider.
+        if ":generateContent" in self.path:
+            return self._send(
+                200,
+                {
+                    "candidates": [
+                        {
+                            "content": {"parts": [{"text": "pong"}], "role": "model"},
+                            "finishReason": "STOP",
+                            "index": 0,
+                        }
+                    ],
+                    "usageMetadata": {
+                        "promptTokenCount": 7,
+                        "candidatesTokenCount": 1,
+                        "totalTokenCount": 8,
+                    },
+                },
+            )
+
         if self.path.endswith("/chat/completions"):
             return self._send(
                 200,

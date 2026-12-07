@@ -6,8 +6,8 @@
 [LiteLLM](https://github.com/BerriAI/litellm) is an OpenAI-compatible gateway. This sample runs it on **one
 GreenNode vServer**, in front of **GreenNode MaaS**, so every application, agent, CLI or IDE plugin in your team
 talks to a single endpoint — with **virtual keys**, **per-key budgets**, **routing and fallbacks** — while the real
-GreenNode API key stays on the server. Optionally, the same gateway also fronts **OpenAI, Anthropic, OpenRouter,
-DeepSeek and Groq**, so one key system and one spend ledger cover every model your team uses.
+GreenNode API key stays on the server. Optionally, the same gateway also fronts **OpenAI, Anthropic, Google Gemini,
+OpenRouter, DeepSeek and Groq**, so one key system and one spend ledger cover every model your team uses.
 
 One vServer, two containers (plus Postgres and an optional TLS proxy). No Kubernetes required.
 
@@ -21,7 +21,7 @@ One vServer, two containers (plus Postgres and an optional TLS proxy). No Kubern
 - **One endpoint** for every model: `https://llm.example.com/v1` speaks OpenAI Chat Completions and Embeddings.
   Point the OpenAI SDK, LangChain, an agent or a coding CLI at it and change nothing else.
 - **MaaS first, other providers optional**: `config.yaml` is GreenNode-only; `config.providers.yaml` adds OpenAI,
-  Anthropic, OpenRouter, DeepSeek and Groq next to it, with MaaS as the cross-provider fallback.
+  Anthropic, Google Gemini, OpenRouter, DeepSeek and Groq next to it, with MaaS as the cross-provider fallback.
 - **Virtual keys** per application or team, each with its own model allow-list, `max_budget`, `budget_duration`,
   `rpm_limit` / `tpm_limit`. Revoke one without touching the others.
 - **Model routing**: clients ask for a GreenNode model ID (`qwen/qwen3.8-flash`, `deepseek/deepseek-v4.1-flash`,
@@ -217,11 +217,12 @@ next to it. Clients still use one endpoint and one key; only the model name says
 | Provider | Model names in the gateway | Key in `.env` |
 |---|---|---|
 | **GreenNode MaaS** | `qwen/qwen3.8-flash`, `qwen/qwen3.8-max`, `deepseek/deepseek-v4.1-flash`, `baai/bge-m3` | `GREENNODE_API_KEY` |
-| OpenAI | `openai/gpt-4o-mini`, `openai/gpt-4o` | `OPENAI_API_KEY` |
-| Anthropic | `anthropic/claude-sonnet-4-5` | `ANTHROPIC_API_KEY` |
-| OpenRouter | `openrouter/openai/gpt-4o-mini` | `OPENROUTER_API_KEY` |
+| OpenAI | `openai/gpt-6.2-sol` (default), `openai/gpt-6.2-astra` (premium) | `OPENAI_API_KEY` |
+| Anthropic | `anthropic/claude-sonnet-5-5`, `anthropic/claude-opus-5-5`, `anthropic/claude-haiku-5-5` | `ANTHROPIC_API_KEY` |
+| Google Gemini | `gemini/gemini-4-neon`, `gemini/gemini-4-hydrogen` | `GEMINI_API_KEY` |
+| OpenRouter | `openrouter/openai/gpt-6.2-sol` | `OPENROUTER_API_KEY` |
 | DeepSeek (direct) | `deepseek/deepseek-chat` | `DEEPSEEK_API_KEY` |
-| Groq | `groq/llama-3.3-70b-versatile` | `GROQ_API_KEY` |
+| Groq | `groq/openai/gpt-oss-120b` | `GROQ_API_KEY` |
 
 Enable it:
 
@@ -242,12 +243,14 @@ MaaS itself falls back to another MaaS model.
 ```yaml
 router_settings:
   fallbacks:
-    - openai/gpt-4o-mini: ["qwen/qwen3.8-flash"]
-    - anthropic/claude-sonnet-4-5: ["qwen/qwen3.8-max"]
+    - openai/gpt-6.2-sol: ["qwen/qwen3.8-flash"]
+    - openai/gpt-6.2-astra: ["qwen/qwen3.8-max"]
+    - anthropic/claude-sonnet-5-5: ["qwen/qwen3.8-max"]
+    - gemini/gemini-4-neon: ["qwen/qwen3.8-max"]
     - qwen/qwen3.8-flash: ["deepseek/deepseek-v4.1-flash"]
 ```
 
-So a request for `openai/gpt-4o-mini` keeps working (served by GreenNode) when OpenAI is rate-limited or down, and
+So a request for `openai/gpt-6.2-sol` keeps working (served by GreenNode) when OpenAI is rate-limited or down, and
 the client only sees a normal completion.
 
 **Model names drift.** Replace them with the ones your account exposes. To add another provider, copy a block and
@@ -295,7 +298,7 @@ run the same compose file on a second vServer behind a GreenNode load balancer a
 
 `test.sh` exercises the running stack: health, unauthenticated rejection (401), virtual key creation with a budget,
 a chat completion, the fallback route, embeddings, the model catalog and `/key/info`. `test-providers.sh` does the
-same for every provider in `config.providers.yaml` and checks that a failed OpenAI call (`gpt-4o`) is served by MaaS.
+same for every provider in `config.providers.yaml` and checks that a failed OpenAI call (`gpt-6.2-astra`) is served by MaaS.
 
 CI runs both against `tests/upstream_stub.py`, a tiny OpenAI/Anthropic-compatible server that fails one model on
 purpose so the fallback is covered without credentials or spend.

@@ -6,7 +6,10 @@
 #
 # Every provider is optional. Fill only the keys you have in .env; a model whose
 # provider key is empty simply fails when called, it does not stop the gateway.
-# Model names drift: replace them with the ones your account exposes.
+#
+# Model IDs below are the current ones (December 2026) and match LiteLLM's
+# registry, so pricing and context windows are known. Vendors retire models:
+# check the provider's catalogue and update the block when a call returns 404.
 #
 # The same client code works for all of them — clients ask for the model name
 # below and keep using the gateway's /v1 endpoint.
@@ -57,38 +60,84 @@ model_list:
       max_input_tokens: 8192
 
   # ── OpenAI ───────────────────────────────────────────────────────────────
-  - model_name: openai/gpt-4o-mini
+  # gpt-6.2-sol: the current default tier. gpt-6.2-astra: the premium tier.
+  - model_name: openai/gpt-6.2-sol
     litellm_params:
-      model: openai/gpt-4o-mini
+      model: openai/gpt-6.2-sol
       api_base: os.environ/OPENAI_API_BASE
       api_key: os.environ/OPENAI_API_KEY
       timeout: 300
     model_info:
       mode: chat
+      max_input_tokens: 922000
 
-  - model_name: openai/gpt-4o
+  - model_name: openai/gpt-6.2-astra
     litellm_params:
-      model: openai/gpt-4o
+      model: openai/gpt-6.2-astra
       api_base: os.environ/OPENAI_API_BASE
       api_key: os.environ/OPENAI_API_KEY
       timeout: 300
     model_info:
       mode: chat
+      max_input_tokens: 922000
 
   # ── Anthropic ────────────────────────────────────────────────────────────
-  - model_name: anthropic/claude-sonnet-4-5
+  # Note the hyphens in Anthropic's own IDs (claude-sonnet-5-5), not dots.
+  - model_name: anthropic/claude-sonnet-5-5
     litellm_params:
-      model: anthropic/claude-sonnet-4-5
+      model: anthropic/claude-sonnet-5-5
       api_base: os.environ/ANTHROPIC_API_BASE
       api_key: os.environ/ANTHROPIC_API_KEY
       timeout: 300
     model_info:
       mode: chat
+      max_input_tokens: 1000000
+
+  - model_name: anthropic/claude-opus-5-5
+    litellm_params:
+      model: anthropic/claude-opus-5-5
+      api_base: os.environ/ANTHROPIC_API_BASE
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+      max_input_tokens: 1000000
+
+  - model_name: anthropic/claude-haiku-5-5
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_base: os.environ/ANTHROPIC_API_BASE
+      api_key: os.environ/ANTHROPIC_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+      max_input_tokens: 1000000
+
+  # ── Google Gemini ────────────────────────────────────────────────────────
+  - model_name: gemini/gemini-4-neon
+    litellm_params:
+      model: gemini/gemini-4-neon
+      api_base: os.environ/GEMINI_API_BASE
+      api_key: os.environ/GEMINI_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+      max_input_tokens: 1048576
+
+  - model_name: gemini/gemini-4-hydrogen
+    litellm_params:
+      model: gemini/gemini-4-hydrogen
+      api_base: os.environ/GEMINI_API_BASE
+      api_key: os.environ/GEMINI_API_KEY
+      timeout: 300
+    model_info:
+      mode: chat
+      max_input_tokens: 1048576
 
   # ── OpenRouter (one key, many vendors) ───────────────────────────────────
-  - model_name: openrouter/openai/gpt-4o-mini
+  - model_name: openrouter/openai/gpt-6.2-sol
     litellm_params:
-      model: openrouter/openai/gpt-4o-mini
+      model: openrouter/openai/gpt-6.2-sol
       api_base: os.environ/OPENROUTER_API_BASE
       api_key: os.environ/OPENROUTER_API_KEY
       timeout: 300
@@ -106,9 +155,9 @@ model_list:
       mode: chat
 
   # ── Groq ─────────────────────────────────────────────────────────────────
-  - model_name: groq/llama-3.3-70b-versatile
+  - model_name: groq/openai/gpt-oss-120b
     litellm_params:
-      model: groq/llama-3.3-70b-versatile
+      model: groq/openai/gpt-oss-120b
       api_base: os.environ/GROQ_API_BASE
       api_key: os.environ/GROQ_API_KEY
       timeout: 300
@@ -120,12 +169,16 @@ litellm_settings:
 
 router_settings:
   num_retries: 2
-  # Cross-provider failover: if OpenAI or Anthropic is down, the same request is
-  # served by GreenNode MaaS. Clients keep asking for the same model name.
+  # Cross-provider failover: GreenNode MaaS is the safety net for every
+  # commercial provider, and MaaS itself falls back to another MaaS model.
   fallbacks:
-    - openai/gpt-4o-mini: ["qwen/qwen3.8-flash"]
-    - openai/gpt-4o: ["qwen/qwen3.8-max"]
-    - anthropic/claude-sonnet-4-5: ["qwen/qwen3.8-max"]
+    - openai/gpt-6.2-sol: ["qwen/qwen3.8-flash"]
+    - openai/gpt-6.2-astra: ["qwen/qwen3.8-max"]
+    - anthropic/claude-sonnet-5-5: ["qwen/qwen3.8-max"]
+    - anthropic/claude-opus-5-5: ["qwen/qwen3.8-max"]
+    - anthropic/claude-haiku-5-5: ["qwen/qwen3.8-flash"]
+    - gemini/gemini-4-neon: ["qwen/qwen3.8-max"]
+    - gemini/gemini-4-hydrogen: ["qwen/qwen3.8-flash"]
     - qwen/qwen3.8-flash: ["deepseek/deepseek-v4.1-flash"]
 
 general_settings:

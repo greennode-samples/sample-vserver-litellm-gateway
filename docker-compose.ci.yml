@@ -40,3 +40,5 @@ services:
       DEEPSEEK_API_BASE: http://stub:8080/v1
       GROQ_API_KEY: sk-stub
       GROQ_API_BASE: http://stub:8080/openai/v1
+      GEMINI_API_KEY: sk-stub
+      GEMINI_API_BASE: http://stub:8080
