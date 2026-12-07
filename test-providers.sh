@@ -27,8 +27,9 @@ done
 say "health: $BASE"
 
 MODELS="openai/gpt-4o-mini anthropic/claude-sonnet-4-5 openrouter/openai/gpt-4o-mini deepseek/deepseek-chat groq/llama-3.3-70b-versatile qwen/qwen3.8-flash"
-# gpt-4o is only used for the failover check, not for the happy-path loop.
-ALLOWED_JSON="$(printf '%s openai/gpt-4o' "$MODELS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
+# gpt-4o and its MaaS fallback are only used for the failover check, not for
+# the happy-path loop.
+ALLOWED_JSON="$(printf '%s openai/gpt-4o qwen/qwen3.8-max' "$MODELS" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')"
 
 KEY="$(curl -sS -X POST "$BASE/key/generate" \
   -H "Authorization: Bearer $MASTER_KEY" -H 'Content-Type: application/json' \
