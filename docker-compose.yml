@@ -1,0 +1,88 @@
+# LiteLLM gateway in front of GreenNode MaaS, sized for a single GreenNode
+# vServer. Postgres stores virtual keys, budgets and spend logs.
+#
+#   cp example.env .env      # then fill the 3 secrets
+#   docker compose up -d --wait
+#   open http://127.0.0.1:4000/ui
+#
+# Public HTTPS (Caddy, automatic Let's Encrypt certificate):
+#   DOMAIN=llm.example.com docker compose --profile tls up -d --wait
+#
+# The gateway listens on 127.0.0.1 only. Do not publish 4000 on the Internet:
+# put Caddy in front of it, or keep it on the VPC.
+
+name: greennode-litellm
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-litellm}
+      POSTGRES_USER: ${POSTGRES_USER:-litellm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-litellm}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-litellm}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY in .env}
+      LITELLM_MIGRATION_DIR: /tmp/litellm-migrations
+      GREENNODE_MAAS_BASE_URL: ${GREENNODE_MAAS_BASE_URL:-https://maas-llm-aiplatform-hcm.api.vngcloud.vn/v1}
+      GREENNODE_API_KEY: ${GREENNODE_API_KEY:?set GREENNODE_API_KEY in .env}
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+    ports:
+      - "127.0.0.1:4000:4000"
+    # The official LiteLLM image runs fine read-only; keep it that way.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+      - /app/.cache:rw,noexec,nosuid,nodev,size=128m,mode=1777
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    depends_on:
+      litellm:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

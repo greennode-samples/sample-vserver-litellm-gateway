@@ -1,0 +1,12 @@
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	# LiteLLM speaks OpenAI/Anthropic over plain HTTP; TLS ends here.
+	reverse_proxy litellm:4000 {
+		# Long generations: GreenNode asks clients for a 10-minute timeout.
+		transport http {
+			read_timeout 600s
+			write_timeout 600s
+		}
+	}
+}

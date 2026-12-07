@@ -1,0 +1,28 @@
+# CI-only override: replace GreenNode MaaS with a local stub so the gateway can
+# be tested without credentials or spend.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --wait
+
+services:
+  stub:
+    image: python:3.12-alpine
+    command: ["python", "/stub/upstream_stub.py"]
+    volumes:
+      - ./tests/upstream_stub.py:/stub/upstream_stub.py:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  litellm:
+    depends_on:
+      stub:
+        condition: service_healthy
+    environment:
+      GREENNODE_MAAS_BASE_URL: http://stub:8080/v1
+      GREENNODE_API_KEY: sk-stub

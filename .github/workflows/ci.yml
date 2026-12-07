@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"   # weekly: catches upstream image or config schema changes
+
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare .env and validate the compose file
+        run: |
+          cp example.env .env
+          sed -i "s|^GREENNODE_API_KEY=.*|GREENNODE_API_KEY=sk-stub|" .env
+          sed -i "s|^LITELLM_MASTER_KEY=.*|LITELLM_MASTER_KEY=sk-$(openssl rand -hex 32)|" .env
+          sed -i "s|^LITELLM_SALT_KEY=.*|LITELLM_SALT_KEY=sk-$(openssl rand -hex 32)|" .env
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=ci$(openssl rand -hex 8)|" .env
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
+          sh -n test.sh
+          python3 -m py_compile tests/upstream_stub.py examples/openai_sdk.py
+
+      - name: Start the gateway against the stub upstream
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --wait
+
+      - name: Smoke test (health, auth, keys, chat, fallback, embeddings, spend)
+        run: TEST_STUB=1 ./test.sh
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml logs --tail 120
+
+      - name: Stop
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v

@@ -1,0 +1,102 @@
+# LiteLLM gateway configuration — GreenNode MaaS as the only upstream.
+#
+# Every model below is a GreenNode MaaS model, addressed by its real ID
+# (`vendor/model`, see https://docs.greennode.ai/ai-stack/model-as-a-service/models.md).
+# Clients ask the gateway for exactly that ID, so nothing has to be renamed when
+# you move an application from the GreenNode endpoint to this gateway.
+#
+# Add a model = copy a block. The model must be enabled for your GreenNode API
+# key (AI Platform → Models → Enable / disable models).
+
+model_list:
+  # ── Chat ────────────────────────────────────────────────────────────────────
+  - model_name: qwen/qwen3.8-flash
+    litellm_params:
+      model: openai/qwen/qwen3.8-flash
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 600
+    model_info:
+      mode: chat
+      max_input_tokens: 1000000
+      max_output_tokens: 131072
+      # Optional: GreenNode prices, in credits per token (1 credit = 1 VND), from
+      # https://aiplatform.console.greennode.ai/models — needed only if you want
+      # budgets/spend enforced in money. Otherwise use rpm/tpm limits.
+      # input_cost_per_token: 0.00000010
+      # output_cost_per_token: 0.00000040
+
+  - model_name: qwen/qwen3.8-max
+    litellm_params:
+      model: openai/qwen/qwen3.8-max
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 600
+    model_info:
+      mode: chat
+      max_input_tokens: 1000000
+      max_output_tokens: 131072
+
+  - model_name: deepseek/deepseek-v4.1-flash
+    litellm_params:
+      model: openai/deepseek/deepseek-v4.1-flash
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 600
+    model_info:
+      mode: chat
+      max_input_tokens: 1000000
+      max_output_tokens: 393216
+
+  - model_name: z-ai/glm-5.3
+    litellm_params:
+      model: openai/z-ai/glm-5.3
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 600
+    model_info:
+      mode: chat
+      max_input_tokens: 1000000
+      max_output_tokens: 131072
+
+  - model_name: kimi/kimi-k2.7-code
+    litellm_params:
+      model: openai/kimi/kimi-k2.7-code
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 600
+    model_info:
+      mode: chat
+      max_input_tokens: 262144
+      max_output_tokens: 262144
+
+  # ── Embedding ──────────────────────────────────────────────────────────────
+  - model_name: baai/bge-m3
+    litellm_params:
+      model: openai/baai/bge-m3
+      api_base: os.environ/GREENNODE_MAAS_BASE_URL
+      api_key: os.environ/GREENNODE_API_KEY
+      timeout: 120
+    model_info:
+      mode: embedding
+      max_input_tokens: 8192
+
+litellm_settings:
+  # GreenNode ignores parameters a model does not support; drop the ones the
+  # upstream would reject instead of failing the request.
+  drop_params: true
+
+router_settings:
+  num_retries: 2
+  # If the primary model is unavailable, retry on a model of the same class.
+  # The client keeps asking for the same model name and gets an answer.
+  fallbacks:
+    - qwen/qwen3.8-flash: ["deepseek/deepseek-v4.1-flash"]
+    - qwen/qwen3.8-max: ["z-ai/glm-5.3"]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+  # Models stay in this file (GitOps): the Admin UI can create keys and read
+  # spend, but cannot add models to the database.
+  store_model_in_db: false
