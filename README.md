@@ -101,7 +101,7 @@ In the console ([hcm-3.console.greennode.ai → vServer](https://hcm-3.console.g
 | Setting | Value for this sample |
 |---|---|
 | Image | Ubuntu 24.04 |
-| Flavor | 2 vCPU / 4 GB is comfortable for a team gateway; 1 vCPU / 2 GB works for a few users |
+| Flavor | 2 vCPU / 4 GB is comfortable — the gateway itself measured ~1 GB RSS, plus Postgres and the OS; 2 GB is the floor |
 | Network | a VPC **with a Floating IP** (the gateway needs outbound HTTPS to MaaS, and inbound 80/443 if public) |
 | SSH key | your public key (or use the password sent by email) |
 | Disk | 20 GB is plenty (Postgres keeps keys and logs, not prompts) |
@@ -273,8 +273,10 @@ docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
 
 ## Tested on
 
-GitHub Actions (`ubuntu-latest`, Docker Compose, stub upstream) on every push, plus local Docker Engine 29 on
-macOS. The vServer runbook follows the GreenNode vServer documentation; CI never calls the paid MaaS API, so bring
-your own key for the real end-to-end check.
+Verified on a **GreenNode vServer** (Ubuntu 22.04, 4 vCPU / 8 GB, Docker 29.10.1 + Compose v5.8.1): the full
+smoke test passed (health, 401, virtual key, chat, fallback, embeddings, catalog, spend), the Admin UI answered on
+`/ui`, the `tls` profile served HTTPS through Caddy, and the MaaS endpoint answered 401 without a key — so the VM
+reaches `maas-llm-aiplatform-hcm.api.vngcloud.vn`. GitHub Actions runs the same suite against the stub upstream on
+every push; CI never calls the paid MaaS API, so bring your own GreenNode key for the real end-to-end call.
 
 All samples are released under the [MIT License](LICENSE).
