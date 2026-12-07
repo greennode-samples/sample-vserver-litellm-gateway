@@ -32,25 +32,11 @@ One vServer, two containers (plus Postgres and an optional TLS proxy). No Kubern
 
 ## Architecture
 
-```
-  apps · agents · Claude Code · Cursor · LangChain
-                    │  HTTPS 443
-                    ▼
-            ┌───────────────┐
-            │ Caddy (tls)   │  automatic certificate, 600 s read timeout
-            └───────┬───────┘
-                    │ http, docker network
-            ┌───────▼───────┐        ┌──────────────┐
-            │ LiteLLM :4000 │───────▶│ Postgres 16  │  keys · budgets · spend
-            └───────┬───────┘        └──────────────┘
-                    │ HTTPS + GreenNode API key
-                    ▼
-      GreenNode MaaS  maas-llm-aiplatform-hcm.api.vngcloud.vn/v1
-      (chat · embeddings · rerank · responses · messages)
-```
+![Architecture: clients call Caddy over HTTPS, Caddy proxies to the LiteLLM gateway on 127.0.0.1:4000, the gateway stores keys and spend in Postgres and routes to GreenNode MaaS or the optional commercial providers](docs/architecture.svg)
 
 LiteLLM listens on `127.0.0.1:4000` on the host. Only Caddy is published (80/443), so the gateway is never
-reachable directly from the Internet.
+reachable directly from the Internet. The diagram follows the reader's `prefers-color-scheme` (light and dark).
+Source: [`docs/architecture.json`](docs/architecture.json), rendered with Archify.
 
 ## Quick start (local, 2 minutes)
 
@@ -325,6 +311,7 @@ docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
 | `test-providers.sh` | every provider in `config.providers.yaml` + cross-provider fallback |
 | `tests/upstream_stub.py` | credential-free upstream used by CI |
 | `examples/` | OpenAI SDK and curl clients |
+| `docs/architecture.svg` | dual-theme architecture diagram shown above (source: `docs/architecture.json`) |
 
 ## Tested on
 

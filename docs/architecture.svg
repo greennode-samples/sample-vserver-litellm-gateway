@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="672" viewBox="0 0 1040 672" role="img" aria-label="LiteLLM gateway on a GreenNode vServer — one OpenAI-compatible endpoint for MaaS and optional commercial providers (architecture diagram)"><style>@font-face { font-family: 'JetBrains Mono'; font-weight: 400; src: local('JetBrains Mono'), local('JetBrainsMono-Regular'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 500; src: local('JetBrains Mono'), local('JetBrainsMono-Regular'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 600; src: local('JetBrains Mono'), local('JetBrainsMono-Regular'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 700; src: local('JetBrains Mono'), local('JetBrainsMono-Regular'); }
+svg { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', 'Noto Sans Mono CJK SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', monospace; }
+:root,
+    [data-theme="dark"] { --bg: #020617;
+      --grid: #1e293b;
+      --text: #ffffff;
+      --text-muted: #94a3b8;
+      --text-dim: #475569;
+      
+      --text-faint: #7d8da1;
+
+      --panel: rgba(15, 23, 42, 0.5);
+      --panel-border: #1e293b;
+      --lane-fill: rgba(15, 23, 42, 0.22);
+      --lane-stroke: #334155;
+
+      --arrow: #64748b;
+      --arrow-emphasis: #34d399;
+
+      
+      --mask: #0f172a;
+
+      --frontend-fill:    rgba(8, 51, 68, 0.4);
+      --frontend-stroke:  #22d3ee;
+      --backend-fill:     rgba(6, 78, 59, 0.4);
+      --backend-stroke:   #34d399;
+      --database-fill:    rgba(76, 29, 149, 0.4);
+      --database-stroke:  #a78bfa;
+      --cloud-fill:       rgba(120, 53, 15, 0.3);
+      --cloud-stroke:     #fbbf24;
+      --security-fill:    rgba(136, 19, 55, 0.4);
+      --security-stroke:  #fb7185;
+      --messagebus-fill:  rgba(251, 146, 60, 0.3);
+      --messagebus-stroke:#fb923c;
+      --external-fill:    rgba(30, 41, 59, 0.5);
+      --external-stroke:  #94a3b8;
+
+      --toolbar-bg:       rgba(15, 23, 42, 0.8);
+      --toolbar-border:   #334155;
+      --toolbar-text:     #e2e8f0;
+      --toolbar-hover:    rgba(15, 23, 42, 0.95);
+      --toolbar-menu-bg:  #0f172a; }
+[data-theme="light"] { --bg: #f8fafc;
+      --grid: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-dim: #94a3b8;
+      --text-faint: #64748b;
+
+      --panel: #ffffff;
+      --panel-border: #e2e8f0;
+      --lane-fill: rgba(248, 250, 252, 0.65);
+      --lane-stroke: #cbd5e1;
+
+      --arrow: #94a3b8;
+      --arrow-emphasis: #059669;
+
+      --mask: #ffffff;
+
+      --frontend-fill:    rgba(34, 211, 238, 0.15);
+      --frontend-stroke:  #0891b2;
+      --backend-fill:     rgba(52, 211, 153, 0.18);
+      --backend-stroke:   #059669;
+      --database-fill:    rgba(167, 139, 250, 0.2);
+      --database-stroke:  #7c3aed;
+      --cloud-fill:       rgba(251, 191, 36, 0.18);
+      --cloud-stroke:     #d97706;
+      --security-fill:    rgba(251, 113, 133, 0.15);
+      --security-stroke:  #e11d48;
+      --messagebus-fill:  rgba(251, 146, 60, 0.15);
+      --messagebus-stroke:#ea580c;
+      --external-fill:    rgba(148, 163, 184, 0.18);
+      --external-stroke:  #64748b;
+
+      --toolbar-bg:       rgba(255, 255, 255, 0.92);
+      --toolbar-border:   #cbd5e1;
+      --toolbar-text:     #334155;
+      --toolbar-hover:    #ffffff;
+      --toolbar-menu-bg:  #ffffff; }
+svg { width: 100%;
+      min-width: min(900px, 100%);
+      display: block; }
+:root, [data-theme="dark"], [data-theme="light"] { --bg: #ffffff;
+        --grid: transparent;
+        --panel: #ffffff;
+        --panel-border: #e2e8f0;
+        --text: #0f172a;
+        --text-muted: #475569;
+        --text-dim: #94a3b8;
+        --text-faint: #64748b;
+        --mask: #ffffff;
+        --lane-fill: rgba(248, 250, 252, 0.65);
+        --lane-stroke: #cbd5e1;
+        --arrow: #94a3b8;
+        --arrow-emphasis: #059669;
+        --frontend-fill:    rgba(34, 211, 238, 0.15);
+        --frontend-stroke:  #0891b2;
+        --backend-fill:     rgba(52, 211, 153, 0.18);
+        --backend-stroke:   #059669;
+        --database-fill:    rgba(167, 139, 250, 0.2);
+        --database-stroke:  #7c3aed;
+        --cloud-fill:       rgba(251, 191, 36, 0.18);
+        --cloud-stroke:     #d97706;
+        --security-fill:    rgba(251, 113, 133, 0.15);
+        --security-stroke:  #e11d48;
+        --messagebus-fill:  rgba(251, 146, 60, 0.15);
+        --messagebus-stroke:#ea580c;
+        --external-fill:    rgba(148, 163, 184, 0.18);
+        --external-stroke:  #64748b; }
+.c-grid { stroke: var(--grid); fill: none; }
+.c-mask { fill: var(--mask); stroke: none; }
+.c-frontend { fill: var(--frontend-fill);   stroke: var(--frontend-stroke); }
+.c-backend { fill: var(--backend-fill);    stroke: var(--backend-stroke); }
+.c-database { fill: var(--database-fill);   stroke: var(--database-stroke); }
+.c-cloud { fill: var(--cloud-fill);      stroke: var(--cloud-stroke); }
+.c-security { fill: var(--security-fill);   stroke: var(--security-stroke); }
+.c-messagebus { fill: var(--messagebus-fill); stroke: var(--messagebus-stroke); }
+.c-external { fill: var(--external-fill);   stroke: var(--external-stroke); }
+.t-primary { fill: var(--text); }
+.t-muted { fill: var(--text-muted); }
+.t-dim { fill: var(--text-dim); }
+.t-frontend { fill: var(--frontend-stroke); }
+.t-backend { fill: var(--backend-stroke); }
+.t-database { fill: var(--database-stroke); }
+.t-cloud { fill: var(--cloud-stroke); }
+.t-security { fill: var(--security-stroke); }
+.t-messagebus { fill: var(--messagebus-stroke); }
+.t-external { fill: var(--external-stroke); }
+.a-default { stroke: var(--arrow); fill: none; }
+.a-emphasis { stroke: var(--arrow-emphasis); fill: none; }
+.a-security { stroke: var(--security-stroke); fill: none; stroke-dasharray: 5,5; }
+.a-dashed { stroke: var(--database-stroke); fill: none; stroke-dasharray: 4,4; }
+.m-default { fill: var(--arrow); }
+.m-emphasis { fill: var(--arrow-emphasis); }
+.m-security { fill: var(--security-stroke); }
+.m-dashed { fill: var(--database-stroke); }
+.c-security-group { fill: transparent; stroke: var(--security-stroke); stroke-dasharray: 4,4; }
+.c-region { fill: rgba(251, 191, 36, 0.05); stroke: var(--cloud-stroke); stroke-dasharray: 8,4; }
+.c-lane { fill: var(--lane-fill); stroke: var(--lane-stroke); stroke-dasharray: 6,6; }
+svg[data-animation="trace"] [data-animate="edge"] { stroke-dasharray: 10 8;
+      stroke-dashoffset: 54;
+      animation: archify-edge-flow 2.4s linear infinite;
+      animation-delay: calc(var(--step, 0) * 160ms); }
+svg[data-animation="trace"] [data-animate="node"] { transform-box: fill-box;
+      transform-origin: center;
+      animation: archify-node-pulse 3.6s ease-in-out infinite;
+      animation-delay: calc(var(--step, 0) * 160ms); }
+svg[data-animation="trace"] [data-animate] { animation: none !important;
+        stroke-dashoffset: 0; }
+:root, svg { --bg: #020617; --grid: #1e293b; --text: #ffffff; --text-muted: #94a3b8; --text-dim: #475569; --text-faint: #7d8da1; --panel: rgba(15, 23, 42, 0.5); --panel-border: #1e293b; --lane-fill: rgba(15, 23, 42, 0.22); --lane-stroke: #334155; --arrow: #64748b; --arrow-emphasis: #34d399; --mask: #0f172a; --frontend-fill: rgba(8, 51, 68, 0.4); --frontend-stroke: #22d3ee; --backend-fill: rgba(6, 78, 59, 0.4); --backend-stroke: #34d399; --database-fill: rgba(76, 29, 149, 0.4); --database-stroke: #a78bfa; --cloud-fill: rgba(120, 53, 15, 0.3); --cloud-stroke: #fbbf24; --security-fill: rgba(136, 19, 55, 0.4); --security-stroke: #fb7185; --messagebus-fill: rgba(251, 146, 60, 0.3); --messagebus-stroke: #fb923c; --external-fill: rgba(30, 41, 59, 0.5); --external-stroke: #94a3b8; --toolbar-bg: rgba(15, 23, 42, 0.8); --toolbar-border: #334155; --toolbar-text: #e2e8f0; --toolbar-hover: rgba(15, 23, 42, 0.95); --toolbar-menu-bg: #0f172a; }
+@media (prefers-color-scheme: light) { :root, svg { --bg: #f8fafc; --grid: #e2e8f0; --text: #0f172a; --text-muted: #64748b; --text-dim: #94a3b8; --text-faint: #64748b; --panel: #ffffff; --panel-border: #e2e8f0; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #94a3b8; --arrow-emphasis: #059669; --mask: #ffffff; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; } }
+svg[data-theme="light"] { --bg: #f8fafc; --grid: #e2e8f0; --text: #0f172a; --text-muted: #64748b; --text-dim: #94a3b8; --text-faint: #64748b; --panel: #ffffff; --panel-border: #e2e8f0; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #94a3b8; --arrow-emphasis: #059669; --mask: #ffffff; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; }
+svg[data-theme="dark"] { --bg: #020617; --grid: #1e293b; --text: #ffffff; --text-muted: #94a3b8; --text-dim: #475569; --text-faint: #7d8da1; --panel: rgba(15, 23, 42, 0.5); --panel-border: #1e293b; --lane-fill: rgba(15, 23, 42, 0.22); --lane-stroke: #334155; --arrow: #64748b; --arrow-emphasis: #34d399; --mask: #0f172a; --frontend-fill: rgba(8, 51, 68, 0.4); --frontend-stroke: #22d3ee; --backend-fill: rgba(6, 78, 59, 0.4); --backend-stroke: #34d399; --database-fill: rgba(76, 29, 149, 0.4); --database-stroke: #a78bfa; --cloud-fill: rgba(120, 53, 15, 0.3); --cloud-stroke: #fbbf24; --security-fill: rgba(136, 19, 55, 0.4); --security-stroke: #fb7185; --messagebus-fill: rgba(251, 146, 60, 0.3); --messagebus-stroke: #fb923c; --external-fill: rgba(30, 41, 59, 0.5); --external-stroke: #94a3b8; --toolbar-bg: rgba(15, 23, 42, 0.8); --toolbar-border: #334155; --toolbar-text: #e2e8f0; --toolbar-hover: rgba(15, 23, 42, 0.95); --toolbar-menu-bg: #0f172a; }
+rect.c-bg-rect { fill: var(--bg); }
+</style><rect width="100%" height="100%" class="c-bg-rect"/><text x="40" y="30" class="t-primary" font-size="16" font-weight="600">LiteLLM gateway on a GreenNode vServer</text><text x="40" y="50" class="t-muted" font-size="11">one OpenAI-compatible endpoint for MaaS and optional commercial providers</text>
+        <!-- Definitions -->
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" class="m-default" />
+          </marker>
+          <marker id="arrowhead-emphasis" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" class="m-emphasis" />
+          </marker>
+          <marker id="arrowhead-security" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" class="m-security" />
+          </marker>
+          <marker id="arrowhead-dashed" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+            <polygon points="0 0, 10 3.5, 0 7" class="m-dashed" />
+          </marker>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" class="c-grid" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+
+        <!-- Background Grid -->
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        <!-- Boundaries (behind everything) -->
+        <rect x="220" y="296" width="440" height="308" rx="12" class="c-region" stroke-width="1"/>
+        <text x="228" y="314" class="t-cloud" font-size="9" font-weight="600">GreenNode vServer · Ubuntu 22.04 · Docker Compose</text>
+
+        <rect x="730" y="200" width="270" height="376" rx="12" class="c-region" stroke-width="1"/>
+        <text x="738" y="218" class="t-cloud" font-size="9" font-weight="600">Optional commercial providers · fallback → MaaS</text>
+
+        <!-- Connection paths (before components for correct z-order) -->
+        <path d="M 190 362 L 250 362" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path d="M 380 362 L 450 362" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path d="M 630 362 L 687 362 Q 695 362 695 354 L 695 140 Q 695 132 703 132 L 760 132" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path d="M 630 362 L 687 362 Q 695 362 695 354 L 695 266 Q 695 258 703 258 L 760 258" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path d="M 630 362 L 688 362 Q 695 362 695 355 L 695 355 Q 695 348 702 348 L 760 348" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path d="M 630 362 L 687 362 Q 695 362 695 370 L 695 430 Q 695 438 703 438 L 760 438" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path d="M 630 362 L 687 362 Q 695 362 695 370 L 695 520 Q 695 528 703 528 L 760 528" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path d="M 540 398 L 540 520" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+
+        <!-- Components -->
+        <rect x="40" y="330" width="150" height="64" rx="6" class="c-mask"/>
+        <rect x="40" y="330" width="150" height="64" rx="6" class="c-external" stroke-width="1.5"/>
+        <text x="115" y="360" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Apps · Agents · IDEs</text>
+        <text x="115" y="376" class="t-muted" font-size="9" text-anchor="middle">OpenAI SDK / curl</text>
+
+        <rect x="250" y="332" width="130" height="60" rx="6" class="c-mask"/>
+        <rect x="250" y="332" width="130" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
+        <text x="315" y="360" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Caddy</text>
+        <text x="315" y="376" class="t-muted" font-size="9" text-anchor="middle">TLS 443 · Let&#39;s Encrypt</text>
+        <text x="315" y="384" class="t-cloud" font-size="7" text-anchor="middle">only public port</text>
+
+        <rect x="450" y="326" width="180" height="72" rx="6" class="c-mask"/>
+        <rect x="450" y="326" width="180" height="72" rx="6" class="c-backend" stroke-width="1.5"/>
+        <text x="540" y="360" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">LiteLLM gateway</text>
+        <text x="540" y="376" class="t-muted" font-size="9" text-anchor="middle">:4000 · keys · budgets</text>
+        <text x="540" y="390" class="t-backend" font-size="7" text-anchor="middle">127.0.0.1</text>
+
+        <rect x="460" y="520" width="160" height="64" rx="6" class="c-mask"/>
+        <rect x="460" y="520" width="160" height="64" rx="6" class="c-database" stroke-width="1.5"/>
+        <text x="540" y="550" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PostgreSQL 16</text>
+        <text x="540" y="566" class="t-muted" font-size="9" text-anchor="middle">virtual keys · spend</text>
+
+        <rect x="760" y="100" width="180" height="64" rx="6" class="c-mask"/>
+        <rect x="760" y="100" width="180" height="64" rx="6" class="c-cloud" stroke-width="1.5"/>
+        <text x="850" y="130" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">GreenNode MaaS</text>
+        <text x="850" y="146" class="t-muted" font-size="9" text-anchor="middle">qwen · deepseek · bge-m3</text>
+        <text x="850" y="156" class="t-cloud" font-size="7" text-anchor="middle">sovereign</text>
+
+        <rect x="760" y="230" width="170" height="56" rx="6" class="c-mask"/>
+        <rect x="760" y="230" width="170" height="56" rx="6" class="c-external" stroke-width="1.5"/>
+        <text x="845" y="256" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">OpenAI</text>
+        <text x="845" y="272" class="t-muted" font-size="9" text-anchor="middle">gpt-6.2-sol / astra</text>
+
+        <rect x="760" y="320" width="170" height="56" rx="6" class="c-mask"/>
+        <rect x="760" y="320" width="170" height="56" rx="6" class="c-external" stroke-width="1.5"/>
+        <text x="845" y="346" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Anthropic</text>
+        <text x="845" y="362" class="t-muted" font-size="9" text-anchor="middle">claude-sonnet-5-5</text>
+
+        <rect x="760" y="410" width="170" height="56" rx="6" class="c-mask"/>
+        <rect x="760" y="410" width="170" height="56" rx="6" class="c-external" stroke-width="1.5"/>
+        <text x="845" y="436" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Google Gemini</text>
+        <text x="845" y="452" class="t-muted" font-size="9" text-anchor="middle">gemini-4-neon</text>
+
+        <rect x="760" y="500" width="210" height="56" rx="6" class="c-mask"/>
+        <rect x="760" y="500" width="210" height="56" rx="6" class="c-external" stroke-width="1.5"/>
+        <text x="865" y="526" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">OpenRouter · DeepSeek · Groq</text>
+        <text x="865" y="542" class="t-muted" font-size="9" text-anchor="middle">one key each</text>
+
+        <!-- Connection labels -->
+        <rect x="203" y="342" width="34" height="14" rx="3" class="c-mask"/>
+        <text x="220" y="352" class="t-backend" font-size="8" text-anchor="middle">HTTPS</text>
+        <rect x="378.8" y="342" width="72.4" height="14" rx="3" class="c-mask"/>
+        <text x="415" y="352" class="t-muted" font-size="8" text-anchor="middle">reverse proxy</text>
+        <rect x="666" y="227" width="58" height="14" rx="3" class="c-mask"/>
+        <text x="695" y="237" class="t-backend" font-size="8" text-anchor="middle">MaaS first</text>
+        <rect x="670.8" y="290" width="48.4" height="14" rx="3" class="c-mask"/>
+        <text x="695" y="300" class="t-muted" font-size="8" text-anchor="middle">optional</text>
+
+
+        <rect x="673.2" y="425" width="43.6" height="14" rx="3" class="c-mask"/>
+        <text x="695" y="435" class="t-muted" font-size="8" text-anchor="middle">one key</text>
+        <rect x="489.4" y="402" width="101.2" height="14" rx="3" class="c-mask"/>
+        <text x="540" y="412" class="t-muted" font-size="8" text-anchor="middle">keys · spend · logs</text>
+
+        <!-- Legend -->
+        <text x="40" y="643" class="t-primary" font-size="9" font-weight="600">Legend</text>
+        <rect x="40" y="648" width="14" height="9" rx="2" class="c-external" stroke-width="1"/>
+        <text x="60" y="656" class="t-muted" font-size="8">External</text>
+        <rect x="138" y="648" width="14" height="9" rx="2" class="c-cloud" stroke-width="1"/>
+        <text x="158" y="656" class="t-muted" font-size="8">Cloud</text>
+        <rect x="221" y="648" width="14" height="9" rx="2" class="c-backend" stroke-width="1"/>
+        <text x="241" y="656" class="t-muted" font-size="8">Backend</text>
+        <rect x="314" y="648" width="14" height="9" rx="2" class="c-database" stroke-width="1"/>
+        <text x="334" y="656" class="t-muted" font-size="8">Database</text>
+      </svg>
