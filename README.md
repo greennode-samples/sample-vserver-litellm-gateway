@@ -1,6 +1,6 @@
 # LiteLLM gateway on a GreenNode vServer
 
-[![CI](https://github.com/greennode-samples/sample-litellm-vserver/actions/workflows/ci.yml/badge.svg)](https://github.com/greennode-samples/sample-litellm-vserver/actions/workflows/ci.yml)
+[![CI](https://github.com/greennode-samples/sample-vserver-litellm-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/greennode-samples/sample-vserver-litellm-gateway/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [LiteLLM](https://github.com/BerriAI/litellm) is an OpenAI-compatible gateway. This sample runs it on **one
@@ -54,7 +54,7 @@ reachable directly from the Internet.
 Prerequisites: Docker with Compose v2, `openssl`.
 
 ```bash
-git clone https://github.com/greennode-samples/sample-litellm-vserver && cd sample-litellm-vserver
+git clone https://github.com/greennode-samples/sample-vserver-litellm-gateway && cd sample-vserver-litellm-gateway
 cp example.env .env
 
 # 1. GreenNode API key: AI Platform → API keys → create (https://aiplatform.console.greennode.ai)
@@ -135,7 +135,7 @@ docker compose version
 ### 4. Deploy
 
 ```bash
-git clone https://github.com/greennode-samples/sample-litellm-vserver && cd sample-litellm-vserver
+git clone https://github.com/greennode-samples/sample-vserver-litellm-gateway && cd sample-vserver-litellm-gateway
 cp example.env .env
 nano .env        # GREENNODE_API_KEY, LITELLM_MASTER_KEY, LITELLM_SALT_KEY, POSTGRES_PASSWORD
 chmod 600 .env
