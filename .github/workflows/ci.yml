@@ -22,6 +22,9 @@ jobs:
           sed -i "s|^LITELLM_SALT_KEY=.*|LITELLM_SALT_KEY=sk-$(openssl rand -hex 32)|" .env
           sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=ci$(openssl rand -hex 8)|" .env
           docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
+          # production path: managed PostgreSQL on vDB, no local db service
+          DATABASE_URL=postgresql://user:pass@vdb.example:5432/litellm \
+            docker compose -f docker-compose.yml -f docker-compose.vdb.yml config -q
           sh -n test.sh
           python3 -m py_compile tests/upstream_stub.py examples/openai_sdk.py
 
@@ -56,6 +59,8 @@ jobs:
           sed -i "s|^STUB_FAIL_MODELS=.*|STUB_FAIL_MODELS=gpt-6.2-astra,deepseek/deepseek-v4.1-flash|" .env
           echo "STUB_FAIL_MODELS=gpt-6.2-astra,deepseek/deepseek-v4.1-flash" >> .env
           docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
+          DATABASE_URL=postgresql://user:pass@vdb.example:5432/litellm \
+            docker compose -f docker-compose.yml -f docker-compose.vdb.yml config -q
           sh -n test-providers.sh
 
       - name: Start the gateway with config.providers.yaml

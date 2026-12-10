@@ -7,9 +7,9 @@
 > **one vServer**, in front of **GreenNode MaaS**, **models you host on a GPU cluster** (vLLM / TGI / Ollama) and the
 > optional commercial providers (OpenAI, Anthropic, Google Gemini, OpenRouter, DeepSeek, Groq). Applications get a
 > **virtual key** and an OpenAI-compatible base URL; the provider keys never leave the server, and every call is
-> attributed, budgeted and logged in Postgres.
+> attributed, budgeted and logged in **GreenNode vDB** (managed PostgreSQL).
 
-![Architecture: clients call Caddy over HTTPS, Caddy proxies to the LiteLLM gateway on 127.0.0.1:4000, the gateway stores keys and spend in Postgres and routes to GreenNode MaaS, a self-hosted vLLM on a GPU cluster, or the optional commercial providers](docs/architecture.svg)
+![Architecture: clients call Caddy over HTTPS, Caddy proxies to the LiteLLM gateway on 127.0.0.1:4000, the gateway stores keys and spend in a managed PostgreSQL on GreenNode vDB and routes to GreenNode MaaS, a self-hosted vLLM on a GPU cluster, or the optional commercial providers](docs/architecture.svg)
 
 ## Table of contents
 
@@ -47,7 +47,7 @@
 | The app asks for a model that is not in the config | `404 model_not_found`; the request is never forwarded |
 | A model is not enabled for the GreenNode key | `403 request_denied` from MaaS, with the same message as the direct API |
 | Someone opens the gateway from the Internet on `:4000` | Nothing listens there: the container binds `127.0.0.1`, only Caddy is published |
-| The admin wants to know who spent what | `/key/info` and the Admin UI show tokens and spend per key, in Postgres |
+| The admin wants to know who spent what | `/key/info` and the Admin UI show tokens and spend per key, read from vDB |
 
 ## Architecture
 
@@ -59,9 +59,10 @@
             │ Caddy (tls)   │  automatic certificate, 600 s read timeout
             └───────┬───────┘
                     │ http, docker network
-            ┌───────▼───────┐        ┌──────────────┐
-            │ LiteLLM :4000 │───────▶│ Postgres 16  │  keys · budgets · spend
-            └───────┬───────┘        └──────────────┘
+            ┌───────▼───────┐        ┌───────────────────────┐
+            │ LiteLLM :4000 │───────▶│ GreenNode vDB         │  keys · budgets · spend
+            └───────┬───────┘        │ managed PostgreSQL    │
+                    │                └───────────────────────┘
                     │
      ┌──────────────┼───────────────────────────┐
      ▼              ▼                           ▼
@@ -70,16 +71,16 @@ GreenNode MaaS   GPU cluster · vLLM      OpenAI · Anthropic · Gemini
 ```
 
 The request path is the same for every source: the client asks for a **model name**, the gateway decides where it
-goes. LiteLLM listens on `127.0.0.1:4000` on the host; only Caddy is published (80/443). The diagram follows the
-reader's `prefers-color-scheme`; source: [`docs/architecture.json`](docs/architecture.json), rendered with Archify.
+goes. LiteLLM listens on `127.0.0.1:4000` on the host; only Caddy is published (80/443). The diagram is a
+self-contained SVG: icons are embedded, there are no external requests.
 
 ## What runs where
 
 | Component | Runs on | Placement and network | Reachable from | Deploy guide |
 |---|---|---|---|---|
-| **Caddy** | gateway vServer, Docker | public 80/443, Floating IP, automatic Let's Encrypt certificate | the Internet (clients) | `docker compose --profile tls` ([step 6](#deployment-steps)) |
+| **Caddy** | gateway vServer, Docker | public 80/443, Floating IP, automatic Let's Encrypt certificate | the Internet (clients) | `docker compose --profile tls` ([step 7](#deployment-steps)) |
 | **LiteLLM** | gateway vServer, Docker | `127.0.0.1:4000`, never published; read-only container, no capabilities | Caddy only | `docker compose` service `litellm` |
-| **Postgres 16** | gateway vServer, Docker volume | Docker network only, no published port | LiteLLM only | `docker compose` service `db` |
+| **GreenNode vDB** (managed PostgreSQL) | managed service | private endpoint `:5432`, security group open only to the gateway | LiteLLM only | [step 4](#deployment-steps) |
 | **Self-hosted model** (vLLM / TGI / Ollama) | **GPU vServer** or **VKS GPU node**, in your VPC | private IP `:8000`, no public ingress, no egress needed | the gateway only | [self-hosted section](#self-hosted-models-on-a-gpu-cluster) |
 | **GreenNode MaaS** | managed | HTTPS, `maas-llm-aiplatform-hcm.api.vngcloud.vn` | the gateway | `GREENNODE_API_KEY` |
 | **Commercial providers** | managed | HTTPS | the gateway | per-provider key in `.env` |
@@ -93,8 +94,10 @@ runs unchanged on a larger vServer.
   `/v1`, keeps the model catalogue in `config.yaml` / `config.providers.yaml`, enforces virtual keys, budgets and
   rate limits, retries and falls back between models, and records spend. Its Admin UI (`/ui`) is the day-to-day
   console for keys and usage.
-- **Postgres 16**: virtual keys, budgets and spend logs. Without a database LiteLLM runs stateless: keys and
-  budgets would not exist, which defeats the purpose of the gateway.
+- **GreenNode vDB (PostgreSQL)**: virtual keys, budgets and spend logs, as a managed instance outside the vServer.
+  Without a database LiteLLM runs stateless: keys and budgets would not exist, which defeats the purpose of the
+  gateway. `docker-compose.yml` still ships a local `db` container for development and CI; production uses
+  `docker-compose.vdb.yml` and `DATABASE_URL`.
 - **Caddy 2**: TLS termination and reverse proxy, automatic certificate when `DOMAIN` points at the vServer's
   Floating IP. `read_timeout 600s` because GreenNode MaaS asks clients for a 10-minute timeout on long generations.
 - **`config.yaml`**: GreenNode MaaS only — the smallest useful deployment (one key, sovereign models).
@@ -110,6 +113,7 @@ runs unchanged on a larger vServer.
 ```
 ├── docker-compose.yml        # db · litellm (127.0.0.1:4000) · caddy (profile "tls")
 ├── docker-compose.ci.yml     # CI override: every provider points at the local stub
+├── docker-compose.vdb.yml    # production: managed PostgreSQL on GreenNode vDB
 ├── config.yaml               # GreenNode MaaS only (default)
 ├── config.providers.yaml     # MaaS + OpenAI/Anthropic/Gemini/OpenRouter/DeepSeek/Groq + self-hosted GPU
 ├── Caddyfile                 # TLS + reverse proxy, 600 s read timeout
@@ -118,7 +122,7 @@ runs unchanged on a larger vServer.
 ├── test-providers.sh         # 10 models + 2 failover checks on config.providers.yaml
 ├── tests/upstream_stub.py    # OpenAI/Anthropic/Gemini stub for CI (no credentials)
 ├── examples/                 # OpenAI SDK and curl clients
-└── docs/                     # architecture.svg (dual-theme) + architecture.json (source)
+└── docs/                     # architecture.svg (hand-drawn, self-contained)
 ```
 
 ## Deployment steps
@@ -134,10 +138,10 @@ vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennod
    | Setting | Value for this sample |
    |---|---|
    | Image | Ubuntu 24.04 (22.04 works; this sample was verified on 22.04) |
-   | Flavor | 2 vCPU / 4 GB — the gateway measured ~1 GB RSS, plus Postgres and the OS; 2 GB is the floor |
+   | Flavor | 2 vCPU / 4 GB — the gateway measured ~1 GB RSS, plus the OS; 2 GB is the floor |
    | Network | a VPC **with a Floating IP** (inbound 80/443, outbound HTTPS to MaaS) |
    | SSH key | your public key (or the password sent by email) |
-   | Disk | 20 GB is plenty (Postgres keeps keys and logs, not prompts) |
+   | Disk | 20 GB is plenty (keys and spend logs live in vDB, not on the vServer) |
 
 2. **Security group** ([docs](https://docs.greennode.ai/vserver/compute/security/security-groups)). The default
    group allows **SSH on port 234**, RDP 3490, HTTP 80 and HTTPS 443 from anywhere. Before going further:
@@ -163,7 +167,20 @@ vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennod
    docker compose version
    ```
 
-4. **Clone and configure.**
+4. **Create the managed PostgreSQL on vDB**
+   ([docs](https://docs.greennode.ai/vdb/relational-database-service-rds/postgresql-standalone)):
+
+   - vDB → **Create RDS Instance** → PostgreSQL. **Standalone** is enough for development; use a **Cluster** for
+     production (automatic failover, Backup Center).
+   - Master username: not `postgres`, `admin`, `cron_admin`, `robot_zmon`, `vngpooler`, `vngpam`, `vngrep`,
+     `vngsuperrole` (reserved). Record the password.
+   - Put the instance in the **same VPC** as the gateway and copy the **private endpoint** and port (`5432`).
+   - **Security group rules**: allow `5432` **only from the gateway vServer**. A new instance accepts
+     `0.0.0.0/0` until you change it.
+   - Database name: create `litellm` (or keep the default and use it in the URL).
+   - Connection string: `DATABASE_URL=postgresql://<user>:<password>@<private-endpoint>:5432/litellm`.
+
+5. **Clone and configure.**
 
    ```bash
    git clone https://github.com/greennode-samples/sample-vserver-litellm-gateway
@@ -171,29 +188,28 @@ vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennod
    cp example.env .env
    printf 'sk-%s\n' "$(openssl rand -hex 32)"   # -> LITELLM_MASTER_KEY
    printf 'sk-%s\n' "$(openssl rand -hex 32)"   # -> LITELLM_SALT_KEY
-   printf 'pg%s\n'  "$(openssl rand -hex 12)"   # -> POSTGRES_PASSWORD (letters and digits only)
-   nano .env                                    # GREENNODE_API_KEY + the three secrets above
+   nano .env                                    # GREENNODE_API_KEY, DATABASE_URL, the two secrets
    chmod 600 .env
    ```
 
-5. **Start the gateway.**
+6. **Start the gateway.**
 
    ```bash
-   docker compose up -d --wait
-   docker compose ps
+   docker compose -f docker-compose.yml -f docker-compose.vdb.yml up -d --wait
+   docker compose -f docker-compose.yml -f docker-compose.vdb.yml ps
    curl -s http://127.0.0.1:4000/health/liveliness && echo
    ```
 
-6. **HTTPS.** Point a DNS `A` record at the Floating IP, then:
+7. **HTTPS.** Point a DNS `A` record at the Floating IP, then:
 
    ```bash
-   DOMAIN=llm.example.com docker compose --profile tls up -d --wait
+   DOMAIN=llm.example.com docker compose -f docker-compose.yml -f docker-compose.vdb.yml --profile tls up -d --wait
    curl -s https://llm.example.com/health/liveliness && echo
    ```
 
    Ports 80 and 443 must be open in the security group; Caddy obtains and renews the certificate.
 
-7. **Create the first virtual key** (Admin UI at `https://llm.example.com/ui`, user `admin`, password
+8. **Create the first virtual key** (Admin UI at `https://llm.example.com/ui`, user `admin`, password
    `LITELLM_MASTER_KEY`, or the API):
 
    ```bash
@@ -202,7 +218,7 @@ vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennod
      -d '{"key_alias":"team-search","models":["qwen/qwen3.8-flash"],"max_budget":20,"budget_duration":"30d","rpm_limit":120}'
    ```
 
-8. **Verify end to end** from your laptop:
+9. **Verify end to end** from your laptop:
 
    ```bash
    export LITELLM_BASE_URL=https://llm.example.com LITELLM_API_KEY=sk-...
@@ -224,7 +240,7 @@ vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennod
 - [ ] **Virtual keys, not the master key**, are handed to applications; the master key stays with the admin.
 - [ ] **Budgets** are set per key (money budgets need per-model prices, see [routing](#routing-and-fallbacks)) or `rpm_limit` / `tpm_limit`.
 - [ ] **The image is pinned** to a release tag instead of `main-stable` before production, and updated on a schedule.
-- [ ] **Postgres is backed up** (`pg_dump`) before upgrades; the volume survives `docker compose down` but not `down -v`.
+- [ ] **vDB security group** allows `5432` only from the gateway vServer, not `0.0.0.0/0`; backups are enabled (Cluster → Backup Center) or taken with `pg_dump`.
 - [ ] **A leaked virtual key is revoked** with `POST /key/delete`; rotating it does not affect other keys.
 
 ## Troubleshooting
@@ -238,8 +254,11 @@ vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennod
 | Spend stays `0` | LiteLLM has no price for the model (all GreenNode and self-hosted models) | add `input_cost_per_token` / `output_cost_per_token` in `model_info`, or rely on `rpm_limit` / `tpm_limit` |
 | Request hangs, then `504` | long generation, proxy timeout | models use `timeout: 600`; Caddy uses `read_timeout 600s`; the client should use a 10-minute timeout |
 | `502` from Caddy | LiteLLM is not healthy | `docker compose logs litellm`; `curl localhost:4000/health/liveliness` |
-| LiteLLM restarts at boot | Postgres not ready, or `DATABASE_URL` malformed | `docker compose logs db litellm`; the password must be URL-safe (letters and digits) |
-| `No connected db` on key creation | `DATABASE_URL` unset | keep the compose `environment` block intact |
+| LiteLLM restarts at boot | `DATABASE_URL` malformed, or the local `db` not ready | `docker compose logs litellm`; the password must be URL-safe (letters and digits) |
+| `No connected db` on key creation | `DATABASE_URL` unset | with vDB, pass `-f docker-compose.vdb.yml`; with local dev, use the default compose |
+| `connection refused` to vDB | security group or wrong endpoint | vDB → Connectivity & Security: private endpoint, port 5432, SG allows the gateway |
+| `password authentication failed` for vDB | wrong master user/password, or reserved username | reset it in vDB → Action → Edit Database; do not use `postgres`/`admin` |
+| LiteLLM hangs on startup | migrations cannot reach vDB | `docker compose logs litellm`; `psql "$DATABASE_URL" -c 'select 1'` from the gateway |
 | `connection refused` to `host.docker.internal:8000` | vLLM is not listening on the GPU host | `curl http://<gpu-host>:8000/v1/models`; check `--host 0.0.0.0` and the port |
 | Caddy cannot get a certificate | DNS not pointing at the Floating IP, or 80/443 closed | `docker compose logs caddy`; `dig +short llm.example.com`; security group |
 | Admin UI login fails | wrong master key | the password is exactly `LITELLM_MASTER_KEY`; the username is `admin` |
@@ -305,8 +324,9 @@ To try the multi-provider catalogue locally, set `LITELLM_CONFIG=config.provider
 | `GREENNODE_API_KEY` | Yes | MaaS API key (AI Platform → API keys); the models must be enabled for it |
 | `GREENNODE_MAAS_BASE_URL` | default | `https://maas-llm-aiplatform-hcm.api.vngcloud.vn/v1`; keep the `/v1` |
 | `LITELLM_MASTER_KEY` | Yes | admin key: Admin UI password + `/key/*` management API; generate with `openssl rand -hex 32` prefixed by `sk-` |
-| `LITELLM_SALT_KEY` | Yes | encrypts provider keys stored in Postgres; **never rotate** it on a populated database |
-| `POSTGRES_DB` · `POSTGRES_USER` · `POSTGRES_PASSWORD` | Yes | database for keys and spend; the password goes into a URL, use letters and digits |
+| `LITELLM_SALT_KEY` | Yes | encrypts provider keys stored in the database (vDB); **never rotate** it on a populated database |
+| `DATABASE_URL` | Yes (vDB) | `postgresql://<user>:<password>@<vdb-private-endpoint>:5432/litellm`; used with `docker-compose.vdb.yml` |
+| `POSTGRES_DB` · `POSTGRES_USER` · `POSTGRES_PASSWORD` | local only | the `db` container for development/CI; ignored when `DATABASE_URL` points at vDB |
 | `LITELLM_CONFIG` | default `config.yaml` | switch to `config.providers.yaml` for the multi-provider catalogue |
 | `DOMAIN` | optional | public hostname for the `tls` profile (Caddy + Let's Encrypt); empty = local use |
 | `OPENAI_API_KEY` · `OPENAI_API_BASE` | optional | OpenAI models (`gpt-6.2-sol`, `gpt-6.2-astra`) |
@@ -464,8 +484,9 @@ ok   routing: MaaS deepseek-v4.1-flash down -> qwen3.8-27b (GPU cluster)
 Also verified: the Admin UI answers on `/ui` (307 to login), the `tls` profile serves HTTPS through Caddy
 (`/health/liveliness` → 200), and the vServer reaches the real MaaS endpoint (`/v1/models` → 401 without a key).
 
-**Not verified:** a paid completion against MaaS or a commercial provider (no key was used), and a real vLLM on a
-GPU node (the route was exercised through the stub). Bring your own keys to repeat the last mile.
+**Not verified:** a paid completion against MaaS or a commercial provider (no key was used), a real vLLM on a GPU
+node (the route was exercised through the stub), and a real vDB instance (CI uses the local `db` container; the vDB
+path is the same `DATABASE_URL` contract). Bring your own keys and a vDB endpoint to repeat the last mile.
 
 ## Production hardening
 
@@ -479,7 +500,7 @@ GPU node (the route was exercised through the stub). Bring your own keys to repe
 | **Revocation** | `POST /key/delete` per key; rotating a client key does not affect the others |
 | **Model allow-list** | a key cannot call a model outside its `models` list, even if the config contains it |
 | **Pinned image** | replace `main-stable` with a tested release tag; `docker compose pull && up -d` on a schedule |
-| **Backups** | `pg_dump` before upgrades; the Postgres volume survives restarts but not `down -v` |
+| **Backups** | enable vDB Backup Center (Cluster) or schedule `pg_dump "$DATABASE_URL"`; the local dev volume survives restarts but not `down -v` |
 | **SSH** | port 234 restricted to the admin IP, key-only authentication, no password login |
 | **Observability** | `docker compose logs -f litellm`, `/health/readiness`, spend per key in `/key/info` |
 
@@ -503,7 +524,9 @@ that fails a configurable model on purpose. No network, no credentials, no spend
 ## Cost and teardown
 
 - **vServer**: one instance, billed hourly — 2 vCPU / 4 GB is comfortable, 2 GB is the floor. A Floating IP is
-  billed separately; the disk is the OS, Docker images and the Postgres volume.
+  billed separately; the disk is the OS and Docker images.
+- **vDB**: a managed PostgreSQL instance, billed by flavor/storage (Standalone for development, Cluster for
+  production with failover and Backup Center). No database container or volume on the gateway vServer.
 - **MaaS**: pay per token/credit from the AI Platform balance (`1 credit = 1 VND`); the gateway adds no provider
   fee. Commercial providers are billed by them directly.
 - **GPU cluster**: the self-hosted model is your own GPU vServer / VKS node, billed by GreenNode for compute, not

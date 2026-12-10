@@ -1,5 +1,6 @@
 # LiteLLM gateway in front of GreenNode MaaS, sized for a single GreenNode
-# vServer. Postgres stores virtual keys, budgets and spend logs.
+# vServer. The `db` service here is for local development/CI only: production
+# uses a managed PostgreSQL on GreenNode vDB with docker-compose.vdb.yml.
 #
 #   cp example.env .env      # then fill the 3 secrets
 #   docker compose up -d --wait

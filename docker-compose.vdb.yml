@@ -1,0 +1,18 @@
+# Managed PostgreSQL on GreenNode vDB — the production database path.
+#
+#   DATABASE_URL=postgresql://<user>:<password>@<vdb-private-endpoint>:5432/litellm
+#   docker compose -f docker-compose.yml -f docker-compose.vdb.yml up -d --wait
+#
+# The local `db` service stays available for development/CI through the
+# `local-db` profile; it is not started in this mode.
+
+services:
+  db:
+    profiles: ["local-db"]
+
+  litellm:
+    # No local database to wait for: LiteLLM connects to vDB over the private
+    # network and runs its migrations there.
+    depends_on: !reset []
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to the vDB private endpoint}
