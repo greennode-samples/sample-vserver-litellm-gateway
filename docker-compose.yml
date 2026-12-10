@@ -99,6 +99,7 @@ services:
         condition: service_healthy
     environment:
       DOMAIN: ${DOMAIN:-localhost}
+      ADMIN_CIDR: ${ADMIN_CIDR:-127.0.0.1/32}
     ports:
       - "80:80"
       - "443:443"

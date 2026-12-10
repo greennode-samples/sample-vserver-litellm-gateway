@@ -1,6 +1,24 @@
 {$DOMAIN:localhost} {
 	encode zstd gzip
 
+	# Admin surface: /ui, /key/*, /user/*, /team/* … are not reachable from the
+	# Internet. Only ADMIN_CIDR may use them (default: 127.0.0.1/32; with Docker see the README caveat).
+	# Client endpoints stay open: /v1/*, /v2/rerank, /health/liveliness,
+	# /health/readiness and the Google GenAI /models/<model>:<action> routes.
+	@admin_blocked {
+		path /ui* /litellm-asset-prefix* /login* /sso/* /v2/* \
+			/key/* /user/* /team/* /model/* /models /models/* /model_group/* \
+			/spend/* /global/* /config/* /config_overrides/* /budget/* /access_group/* \
+			/organization/* /project/* /customer/* /tag/* /credentials/* \
+			/policies* /policy/* /guardrails/* /audit* /alerts* /alerting/* \
+			/router/* /fallback* /cache/* /callbacks* /utils/* /management/* \
+			/scim/* /jwt/* /get/* /update/* /api/plugins* /agent/* /metrics* \
+			/docs* /redoc* /openapi* /swagger* /
+		not remote_ip {$ADMIN_CIDR:127.0.0.1/32}
+		not path /v1/* /v2/rerank /health/liveliness /health/readiness /models/*:*
+	}
+	respond @admin_blocked 403
+
 	# LiteLLM speaks OpenAI/Anthropic over plain HTTP; TLS ends here.
 	reverse_proxy litellm:4000 {
 		# Long generations: GreenNode asks clients for a 10-minute timeout.

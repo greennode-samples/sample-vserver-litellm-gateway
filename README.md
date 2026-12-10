@@ -131,6 +131,7 @@ vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennod
    group allows **SSH on port 234**, RDP 3490, HTTP 80 and HTTPS 443 from anywhere. Before going further:
 
    - restrict **234** to your own IP (`x.x.x.x/32`) — that is the SSH port, not 22;
+   - **close RDP 3490** — this sample does not use it;
    - keep **80** and **443** only if the gateway is public (Caddy);
    - **never open 4000**; the compose file binds it to `127.0.0.1` anyway.
 
@@ -193,14 +194,31 @@ vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennod
 
    Ports 80 and 443 must be open in the security group; Caddy obtains and renews the certificate.
 
-8. **Create the first virtual key** (Admin UI at `https://llm.example.com/ui`, user `admin`, password
-   `LITELLM_MASTER_KEY`, or the API):
+8. **Create the first virtual key.** The admin surface (`/ui`, `/key/*`, `/user/*` …) is **not public** by
+   default: Caddy answers **403** for it from the Internet. Two ways in:
+
+   - **ADMIN_CIDR**: set it in `.env` to the CIDR that may use the admin surface (for example your on-premise
+     range over VPC peering), then open `https://llm.example.com/ui/`;
+   - **SSH tunnel** (the default, no `ADMIN_CIDR`): run
+     `ssh -p 234 -L 4000:127.0.0.1:4000 stackops@<floating-ip>` and open `http://127.0.0.1:4000/ui/` on your
+     laptop. Port 4000 is bound to loopback on the vServer, so the tunnel is the only way in.
+
+   Log in with `admin` / `LITELLM_MASTER_KEY`. Create a key from the server, or through the tunnel:
 
    ```bash
-   curl -sS -X POST https://llm.example.com/key/generate \
+   curl -sS -X POST http://127.0.0.1:4000/key/generate \
      -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
-     -d '{"key_alias":"team-search","models":["qwen/qwen3.8-flash"],"max_budget":20,"budget_duration":"30d","rpm_limit":120}'
+     -d '{"key_alias":"team-search","models":["qwen/qwen3.8-flash"],"max_budget":20,"budget_duration":"30d","rpm_limit":60}'
    ```
+
+   `max_budget` is enforced in money only when the model has `input_cost_per_token` / `output_cost_per_token` in
+   `config.yaml` (both are commented out in this sample — no real prices); without prices, use `rpm_limit` /
+   `tpm_limit`. Client traffic to `/v1/*` is not affected by the admin block.
+
+   > Docker caveat: Caddy runs in a container, so `remote_ip` is the **Docker bridge address** (for example
+   > `172.18.0.1`), not your laptop's `127.0.0.1`. With the default `ADMIN_CIDR=127.0.0.1/32` nobody reaches the admin
+   > surface through Caddy — use the SSH tunnel, or set `ADMIN_CIDR` to the real admin range (the bridge subnet
+   > `172.16.0.0/12` only for a local test). IPv6 setups can differ again: verify with `docker compose logs caddy`.
 
 9. **Verify end to end** from your laptop:
 
@@ -222,6 +240,7 @@ vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennod
 - [ ] **SSH 234 is restricted** to your own IP; the default group otherwise allows it from anywhere.
 - [ ] **TLS** is enabled (`--profile tls`), ports 80/443 only, and `https://…/health/liveliness` answers.
 - [ ] **Virtual keys, not the master key**, are handed to applications; the master key stays with the admin.
+- [ ] **Admin UI and /key/* are not public**: `ADMIN_CIDR` is set to your admin range, or you use an SSH tunnel.
 - [ ] **Budgets** are set per key (money budgets need per-model prices, see [routing](#routing-and-fallbacks)) or `rpm_limit` / `tpm_limit`.
 - [ ] **The image is pinned** to a release tag instead of `main-stable` before production, and updated on a schedule.
 - [ ] **vDB security group** allows `5432` only from the gateway vServer, not `0.0.0.0/0`; backups are enabled (Cluster → Backup Center) or taken with `pg_dump`.
@@ -320,7 +339,7 @@ To try the multi-provider catalogue locally, set `LITELLM_CONFIG=config.provider
 | `DEEPSEEK_API_KEY` · `DEEPSEEK_API_BASE` | optional | DeepSeek direct (`deepseek/deepseek-chat`) |
 | `GROQ_API_KEY` · `GROQ_API_BASE` | optional | Groq (`groq/openai/gpt-oss-120b`) |
 | `SELF_HOSTED_BASE_URL` | optional | OpenAI-compatible server on the GPU cluster, e.g. `http://10.1.3.10:8000/v1` or `http://host.docker.internal:8000/v1` |
-| `SELF_HOSTED_API_KEY` | optional | `--api-key` of vLLM/TGI; `none` when the server does not require one |
+| `SELF_HOSTED_API_KEY` | optional | the secret passed to vLLM `--api-key`; vLLM has no authentication without it |
 | `STUB_FAIL_MODELS` | CI only | comma-separated **upstream** model names the stub answers 503 for (provider prefix stripped) |
 
 Secrets (`GREENNODE_API_KEY`, provider keys, `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY`, `POSTGRES_PASSWORD`) live
@@ -336,8 +355,8 @@ The gateway speaks OpenAI; the management API is LiteLLM's.
 | POST | `/v1/embeddings` | embeddings (`baai/bge-m3` on MaaS, or any configured embedding model) |
 | GET | `/v1/models` | models this key may use |
 | GET | `/health/liveliness` · `/health/readiness` | liveness · readiness (no key) |
-| GET | `/ui` | Admin UI (redirects to login; `admin` / `LITELLM_MASTER_KEY`) |
-| POST | `/key/generate` | create a virtual key (master key) — body: `models`, `max_budget`, `budget_duration`, `rpm_limit`, `key_alias` |
+| GET | `/ui` | Admin UI (admin surface: `ADMIN_CIDR` or SSH tunnel; `admin` / `LITELLM_MASTER_KEY`) |
+| POST | `/key/generate` | create a virtual key (master key, admin surface) — body: `models`, `max_budget`, `budget_duration`, `rpm_limit`, `key_alias` |
 | GET | `/key/info?key=sk-...` | budget, spend and limits of a key (master key) |
 | POST | `/key/delete` | revoke keys — body: `{"keys":["sk-..."]}` (master key) |
 
@@ -495,13 +514,14 @@ Text Generation Inference, Ollama, LM Studio.
 ```bash
 # on the GPU node
 python -m vllm.entrypoints.openai.api_server \
-  --model Qwen/Qwen3.8-27B --served-model-name qwen3.8-27b --host 0.0.0.0 --port 8000
+  --model Qwen/Qwen3.8-27B --served-model-name qwen3.8-27b --host 0.0.0.0 --port 8000 \
+  --api-key "$VLLM_API_KEY"
 ```
 
 ```bash
 # .env on the gateway vServer
 SELF_HOSTED_BASE_URL=http://10.1.3.10:8000/v1   # private IP of the GPU node
-SELF_HOSTED_API_KEY=none                        # or the value of vLLM --api-key
+SELF_HOSTED_API_KEY=<the same secret>           # matches vLLM --api-key
 ```
 
 `config.providers.yaml` already maps `selfhosted/qwen3.8-27b` to that endpoint. Clients call it exactly like a
@@ -513,9 +533,11 @@ MaaS model, and MaaS itself falls back to it when the managed model is unavailab
 | GPU cluster elsewhere in the VPC | `http://<private-ip>:8000/v1` |
 | Different served name | update `model` / `model_name` in the config block |
 
-Traffic stays on the private network: no provider key, no prompt leaving your VPC. Two caveats: LiteLLM has no
-price for a model it does not know, so **money budgets do not account for self-hosted tokens** (use `rpm_limit` /
-`tpm_limit`, or add `input_cost_per_token`); and the GPU node is yours to size — the gateway only proxies.
+vLLM has **no authentication** without `--api-key`; if you skip the flag, allow port 8000 only from the gateway
+vServer in the security group. Traffic stays on the private network: no provider key, no prompt leaving your VPC.
+Two caveats: LiteLLM has no price for a model it does not know, so **money budgets do not account for self-hosted
+tokens** (use `rpm_limit` / `tpm_limit`, or add `input_cost_per_token`); and the GPU node is yours to size — the
+gateway only proxies.
 
 ## Verified end-to-end
 
@@ -551,7 +573,7 @@ ok   routing: openai/gpt-6.2-astra down -> qwen/qwen3.8-max
 ok   routing: MaaS deepseek-v4.1-flash down -> qwen3.8-27b (GPU cluster)
 ```
 
-Also verified: the Admin UI answers on `/ui` (307 to login), the `tls` profile serves HTTPS through Caddy
+Also verified: the Admin UI answers on `/ui` from loopback (307 to login), the `tls` profile serves HTTPS through Caddy
 (`/health/liveliness` → 200), and the vServer reaches the real MaaS endpoint (`/v1/models` → 401 without a key).
 
 **Not verified:** a paid completion against MaaS or a commercial provider (no key was used), a real vLLM on a GPU
@@ -569,7 +591,8 @@ path is the same `DATABASE_URL` contract). Bring your own keys and a vDB endpoin
 | **Virtual keys** | one key per app/team, model allow-list, `max_budget`, `budget_duration`, `rpm_limit` / `tpm_limit` |
 | **Revocation** | `POST /key/delete` per key; rotating a client key does not affect the others |
 | **Model allow-list** | a key cannot call a model outside its `models` list, even if the config contains it |
-| **Pinned image** | replace `main-stable` with a tested release tag; `docker compose pull && up -d` on a schedule |
+| **Resource and log limits** | for a long-running gateway set `mem_limit` / `cpus` and `logging: max-size` in the compose file (not set in this sample) |
+| **Pin images** | pin `litellm`, `caddy` and `postgres` by digest before production; `main-stable` moves |
 | **Backups** | enable vDB Backup Center (Cluster) or schedule `pg_dump "$DATABASE_URL"`; the local dev volume survives restarts but not `down -v` |
 | **SSH** | port 234 restricted to the admin IP, key-only authentication, no password login |
 | **Observability** | `docker compose logs -f litellm`, `/health/readiness`, spend per key in `/key/info` |
