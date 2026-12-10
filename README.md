@@ -49,11 +49,12 @@
 
 ## Architecture
 
-![Architecture: clients call Caddy over HTTPS, Caddy proxies to the LiteLLM gateway on 127.0.0.1:4000, the gateway stores keys and spend in a managed PostgreSQL on GreenNode vDB and routes to GreenNode MaaS, a self-hosted vLLM on a GPU cluster, or the optional commercial providers](docs/architecture.svg)
+![Architecture: clients call Caddy over HTTPS, Caddy proxies to the LiteLLM gateway on 127.0.0.1:4000, the gateway stores keys and spend in a managed PostgreSQL on GreenNode vDB and routes to GreenNode MaaS, a self-hosted vLLM on a GPU cluster, or the optional commercial providers; on-premises networks and admins reach it over VPC peering](docs/architecture.svg)
 
 The request path is the same for every source: the client asks for a **model name**, the gateway decides where it
-goes. LiteLLM listens on `127.0.0.1:4000` on the host; only Caddy is published (80/443). The diagram is a
-self-contained SVG: icons are embedded, there are no external requests.
+goes. LiteLLM listens on `127.0.0.1:4000` on the host; only Caddy is published (80/443). The diagram also shows
+the optional on-premises path: VPC peering lets an on-prem admin and network reach the gateway on its private IP
+(SSH 234, Admin UI) without exposing either. It is a self-contained SVG: icons are embedded, no external requests.
 
 ## What runs where
 
