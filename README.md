@@ -9,8 +9,6 @@
 > **virtual key** and an OpenAI-compatible base URL; the provider keys never leave the server, and every call is
 > attributed, budgeted and logged in **GreenNode vDB** (managed PostgreSQL).
 
-![Architecture: clients call Caddy over HTTPS, Caddy proxies to the LiteLLM gateway on 127.0.0.1:4000, the gateway stores keys and spend in a managed PostgreSQL on GreenNode vDB and routes to GreenNode MaaS, a self-hosted vLLM on a GPU cluster, or the optional commercial providers](docs/architecture.svg)
-
 ## Table of contents
 
 - [The experience](#the-experience)
@@ -51,24 +49,7 @@
 
 ## Architecture
 
-```
-  apps · agents · Claude Code · Cursor · LangChain
-                    │  HTTPS 443
-                    ▼
-            ┌───────────────┐
-            │ Caddy (tls)   │  automatic certificate, 600 s read timeout
-            └───────┬───────┘
-                    │ http, docker network
-            ┌───────▼───────┐        ┌───────────────────────┐
-            │ LiteLLM :4000 │───────▶│ GreenNode vDB         │  keys · budgets · spend
-            └───────┬───────┘        │ managed PostgreSQL    │
-                    │                └───────────────────────┘
-                    │
-     ┌──────────────┼───────────────────────────┐
-     ▼              ▼                           ▼
-GreenNode MaaS   GPU cluster · vLLM      OpenAI · Anthropic · Gemini
-(managed)        (self-hosted, VPC)      OpenRouter · DeepSeek · Groq
-```
+![Architecture: clients call Caddy over HTTPS, Caddy proxies to the LiteLLM gateway on 127.0.0.1:4000, the gateway stores keys and spend in a managed PostgreSQL on GreenNode vDB and routes to GreenNode MaaS, a self-hosted vLLM on a GPU cluster, or the optional commercial providers](docs/architecture.svg)
 
 The request path is the same for every source: the client asks for a **model name**, the gateway decides where it
 goes. LiteLLM listens on `127.0.0.1:4000` on the host; only Caddy is published (80/443). The diagram is a
