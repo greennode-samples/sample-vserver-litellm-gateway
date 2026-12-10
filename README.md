@@ -24,6 +24,7 @@
 - [Env reference](#env-reference)
 - [API contract](#api-contract)
 - [Routing and fallbacks](#routing-and-fallbacks)
+- [Add GreenNode MaaS](#add-greennode-maas)
 - [Other providers](#route-to-other-llm-providers)
 - [Self-hosted models on a GPU cluster](#self-hosted-models-on-a-gpu-cluster)
 - [Verified end-to-end](#verified-end-to-end)
@@ -113,7 +114,8 @@ Do the steps in this order. Console: **[hcm-3.console.greennode.ai](https://hcm-
 vServer, **[aiplatform.console.greennode.ai](https://aiplatform.console.greennode.ai)** for the MaaS API key.
 
 0. **Prerequisites.** A GreenNode account with billing active, a **MaaS API key** with the models you need
-   **enabled** (AI Platform → Models), and Docker/Compose on your laptop to build the `.env` (or `openssl` only).
+   **enabled** ([step-by-step guide](#add-greennode-maas)), and Docker/Compose on your laptop to build the `.env`
+   (or `openssl` only).
 
 1. **Create the vServer** ([wizard](https://docs.greennode.ai/vserver/compute/instance/create-an-instance-by-using-the-wizard)):
 
@@ -364,6 +366,92 @@ MaaS model, and the last line of defence is the self-hosted GPU model.
 
 Add a model by copying a block in `model_list`; it must also be **enabled for your GreenNode key** in the AI
 Platform console, otherwise MaaS answers 403.
+
+## Add GreenNode MaaS
+
+MaaS is the default upstream: LiteLLM adds virtual keys, budgets and fallbacks on top of the same API you would call
+directly. Five minutes, five steps.
+
+### 1. Account, billing and models
+
+1. Sign in to the AI Platform: **[aiplatform.console.greennode.ai](https://aiplatform.console.greennode.ai)**.
+2. Activate billing. MaaS is billed in **credits** (`1 credit = 1 VND`): prepaid accounts top up first, postpaid
+   accounts are billed monthly. With a zero balance every model is disabled.
+3. Open **Models** and use **Enable / disable models** to enable the models you need (individually or in bulk).
+
+> A model that is **not enabled** for your account answers **403 `request_denied`** — the same error you would get
+> calling MaaS directly. Enabling a model is per account, not per key.
+
+### 2. Create an API key
+
+1. In AI Platform, open **API Keys** → **Create an API key** (maximum **2** keys per account).
+2. Give it a name, optionally set it as default, then **Create API key**.
+3. Copy it with the **︙ → View API Key** action. Treat it like a password: it can spend your credits.
+
+### 3. Point the gateway at MaaS
+
+In `.env` on the gateway vServer:
+
+```bash
+GREENNODE_MAAS_BASE_URL=https://maas-llm-aiplatform-hcm.api.vngcloud.vn/v1   # keep the /v1
+GREENNODE_API_KEY=<your MaaS API key>
+```
+
+The key is sent as `Authorization: Bearer <key>` (MaaS also accepts `x-api-key`, which LiteLLM uses when you call
+Anthropic-style endpoints). Nothing else is needed: `config.yaml` already references both variables.
+
+### 4. Add the model to the catalogue
+
+Every MaaS model is addressed as `vendor/model` (see the
+[model list](https://docs.greennode.ai/ai-stack/model-as-a-service/models.md)). Add one block per model in
+`config.yaml` (or `config.providers.yaml`):
+
+```yaml
+- model_name: qwen/qwen3.8-flash          # the name clients ask the gateway for
+  litellm_params:
+    model: openai/qwen/qwen3.8-flash      # openai/ = OpenAI-compatible client, then the MaaS model ID
+    api_base: os.environ/GREENNODE_MAAS_BASE_URL
+    api_key: os.environ/GREENNODE_API_KEY
+    timeout: 600                          # MaaS asks clients for a 10-minute timeout
+  model_info:
+    mode: chat                            # or: embedding
+    max_input_tokens: 1000000
+```
+
+Embeddings use the same shape with `model: openai/baai/bge-m3` and `model_info.mode: embedding`.
+
+### 5. Restart and verify
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.vdb.yml up -d --wait
+
+# the catalogue the gateway exposes (master key)
+curl -s http://127.0.0.1:4000/v1/models \
+  -H "Authorization: Bearer $LITELLM_MASTER_KEY" | jq -r '.data[].id'
+
+# a real completion through the gateway
+curl -s http://127.0.0.1:4000/v1/chat/completions \
+  -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
+  -d '{"model":"qwen/qwen3.8-flash","messages":[{"role":"user","content":"hello"}]}' | jq -r '.choices[0].message.content'
+```
+
+Or open **Admin UI → Playground**, pick the model and send a message. The same key works against
+`https://maas-llm-aiplatform-hcm.api.vngcloud.vn/v1` directly, which is useful to tell a gateway problem from a
+MaaS problem.
+
+### If it does not work
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `401 unknown api key` / `401 request_denied` | wrong, revoked or missing key | recreate it in **API Keys**; check for a trailing space in `.env` |
+| `403 request_denied` | the model is not enabled for the account, or the balance is zero | **Models → Enable**, top up credits |
+| `404 model_not_found` | the model is missing from `config.yaml`, or the ID is misspelled | add the block with the exact `vendor/model` ID, restart LiteLLM |
+| `502` / timeout | long generation, proxy timeout | keep `timeout: 600` on the model and `read_timeout 600s` in the Caddyfile |
+| Works directly, fails through the gateway | `GREENNODE_*` not passed to the container | `docker compose config` shows the resolved environment; restart with `up -d` |
+
+MaaS endpoints available through the gateway: `/v1/chat/completions`, `/v1/messages` (Anthropic shape),
+`/v1/responses`, `/v1/embeddings`, `/v1/rerank`, `/v1/models`. Model IDs, context windows and prices are on the
+[model list](https://docs.greennode.ai/ai-stack/model-as-a-service/models.md) and in the portal.
 
 ## Route to other LLM providers
 
